@@ -30,16 +30,13 @@
   corrupt file, scoping and the endpoints. No Postgres import remains in the
   saved-routes path.
 
-- [ ] T4 (AC-4): **Sync lifecycle, status and code.** Pull on load and push
-  after each local change (debounced); apply delete-stale-absent only to
-  `synced` routes; keep unsynced local routes; mark acked routes `synced` and
-  clear `pending_deletes` after ack. Queue while offline and retry with
-  backoff. Add the Saved-dialog status (“Saved locally / Synced / Offline —
-  will retry”, last sync, Retry) and the **Sync code** section: show/copy the
-  token with a warning, and entering a code adopts that holder, pulls, merges
-  local unsynced routes, then pushes. `SAVED_SYNC=0` makes no backend calls
-  while local Saved keeps working. Add Vitest and e2e for offline save/reload,
-  two-context sync-code merge, and the flag.
+- [ ] T4 (AC-4): **Sync engine.** Add the local↔snapshot sync in
+  `savedStore`/`savedRoutes`: pull the bearer snapshot, merge by version/per-route
+  `synced`, apply delete-stale-absent only to `synced` routes, keep unsynced
+  routes, push local changes + `pending_deletes`, mark acked routes `synced`,
+  clear deletes after ack, and queue/retry when offline. `SAVED_SYNC=0` makes no
+  backend calls. No UI changes in this task; Vitest with a mocked fetch for
+  pull/merge/delete/pending/ack/offline/flag.
 
 - [ ] T5 (AC-5): **Remove Postgres and rewrite 005.** Delete `app/db.py`,
   `app/migrations`, the psycopg/Alembic dependencies and the DB repositories
@@ -69,3 +66,10 @@
   `frontend/src/lib/savedStore.test.ts` covering save/list/recall/delete,
   prefs, migration of the legacy token/keys, and a reload. T1's module alone
   is not AC-1; this task closes the wiring and tests.
+
+- [ ] T8 (AC-4): **Sync status and code UI.** Add the Saved-dialog status
+  (“Saved locally / Synced / Offline — will retry”, last sync, Retry) driven by
+  the T4 engine, and the **Sync code** section: show/copy the token with a
+  warning; entering a code adopts that holder, pulls, merges local unsynced
+  routes and pushes. Add Vitest for the code/merge helper and a two-context e2e
+  (save in A, enter A's code in B, see the route) plus the `SAVED_SYNC=0` path.
