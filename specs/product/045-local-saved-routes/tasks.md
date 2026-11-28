@@ -71,7 +71,7 @@
   routes and pushes. Add Vitest for the code/merge helper and a two-context e2e
   (save in A, enter A's code in B, see the route) plus the `SAVED_SYNC=0` path.
 
-- [ ] T9 (AC-5): **Remove DB tooling and rewrite 005.** Delete `harness/db.sh`
+- [x] T9 (AC-5): **Remove DB tooling and rewrite 005.** Delete `harness/db.sh`
   and its `DB_ENV` Makefile uses, the `swarm-db-*` targets, the `db:` and
   `drivers.db:` entries in `swarm.yaml`, `DATABASE_URL` from `render.yaml` and
   `.env.example`, and the DB live checks in 004/005 `live.toml`/the live lane.
