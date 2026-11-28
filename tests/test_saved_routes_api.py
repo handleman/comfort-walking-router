@@ -177,19 +177,26 @@ def test_capabilities_reports_saved_routes_when_db_configured(
     response = client.get("/capabilities")
 
     assert response.status_code == 200
-    assert response.json() == {"saved_routes": True, "database": True}
+    body = response.json()
+    assert body["saved_routes"] is True
+    assert body["database"] is True
+    assert body["store"] == "json"
+    assert isinstance(body["sync"], bool)
 
 
-def test_capabilities_reports_saved_routes_off_without_db(
+def test_capabilities_keep_local_saved_routes_without_db(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """043 T1 AC-1: no DATABASE_URL -> the feature flags are false."""
+    """045: local Saved is always on; only the server sync is optional."""
     monkeypatch.setattr("app.db.DATABASE_URL", None)
     with TestClient(fastapi_app) as test_client:
         response = test_client.get("/capabilities")
 
     assert response.status_code == 200
-    assert response.json() == {"saved_routes": False, "database": False}
+    body = response.json()
+    assert body["saved_routes"] is True
+    assert body["database"] is False
+    assert body["store"] == "json"
 
 
 def test_saved_routes_503_without_db(monkeypatch: pytest.MonkeyPatch) -> None:

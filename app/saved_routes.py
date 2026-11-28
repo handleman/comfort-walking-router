@@ -1,8 +1,8 @@
-"""Saved routes API (spec 005): bearer-auth CRUD over the routes repository.
+"""Saved routes sync API (spec 045): bearer-scoped snapshot GET/PUT.
 
 Every endpoint resolves ``holder_id`` from the ``Authorization: Bearer`` token
-via ``auth.hash_token`` + the repositories layer, so a holder can only ever
-see and mutate their own saved routes (AC-1, AC-2, AC-6).
+via ``saved_store.holder_key`` (the token hash *is* the anonymous holder key),
+so a holder can only ever read and merge their own snapshot (AC-3).
 """
 
 from __future__ import annotations
@@ -11,10 +11,11 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app.auth import hash_token
-from app.repositories import routes as routes_repo
+from . import saved_store
+from .auth import hash_token
+from .repositories import routes as routes_repo
 
 router = APIRouter(prefix="/saved-routes", tags=["saved-routes"])
 
@@ -40,13 +41,13 @@ def _lookup_holder_id(token_hash: str) -> str | None:
     path (and a `tokens` table that no migration creates) meant every first
     request 401'd against a live database (2026-11-15).
     """
-    from app.repositories import holders
+    from .repositories import holders
 
     return holders.ensure_holder(token_hash)
 
 
 def _prefs_repo() -> Any:
-    from app.repositories import prefs
+    from .repositories import prefs
 
     return prefs
 
@@ -59,7 +60,7 @@ def bearer_holder(
     Without a database the saved-routes feature is off: a clean 503, not a 500
     stack trace (035 deployed with no DATABASE_URL on 2026-11-21).
     """
-    from app import db as app_db
+    from . import db as app_db
 
     if not app_db.DATABASE_URL:
         raise HTTPException(
@@ -126,6 +127,48 @@ def update_saved_route_prefs(
 ) -> dict[str, Any]:
     """Upsert the authenticated holder's saved preferences (AC-6)."""
     return _prefs_repo().update_prefs(holder_id, payload.model_dump())
+
+
+def store_holder(
+    authorization: str | None = Header(default=None),
+) -> str:
+    """Bearer token -> holder key for the JSON store (no database needed)."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise _UNAUTHORIZED
+    token = authorization.split(" ", 1)[1].strip()
+    if not token:
+        raise _UNAUTHORIZED
+    return saved_store.holder_key(hash_token(token))
+
+
+class SnapshotPayload(BaseModel):
+    """One bearer-scoped push of the browser's saved-routes state."""
+
+    routes: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    prefs: dict[str, Any] = Field(default_factory=dict)
+    deleted_ids: list[str] = Field(default_factory=list)
+
+
+@router.get("/snapshot")
+def get_saved_routes_snapshot(
+    holder_id: str = Depends(store_holder),
+) -> dict[str, Any]:
+    """Return the authenticated holder's canonical JSON-store snapshot."""
+    return saved_store.snapshot(holder_id)
+
+
+@router.put("/snapshot")
+def merge_saved_routes_snapshot(
+    payload: SnapshotPayload,
+    holder_id: str = Depends(store_holder),
+) -> dict[str, Any]:
+    """Apply LWW updates and acknowledged deletes for the bearer holder."""
+    return saved_store.merge(
+        holder_id,
+        routes=payload.routes,
+        prefs=payload.prefs,
+        deleted_ids=payload.deleted_ids,
+    )
 
 
 @router.get("/{route_id}")

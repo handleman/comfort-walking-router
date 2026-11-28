@@ -1,5 +1,6 @@
 import hashlib
 import logging
+import os
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from datetime import UTC, datetime
@@ -29,15 +30,19 @@ app.include_router(saved_routes.router)
 
 
 @app.get("/capabilities", tags=["meta"])
-def get_capabilities() -> dict[str, bool]:
-    """Feature flags for the client (043 T1 AC-1).
+def get_capabilities() -> dict[str, object]:
+    """Feature flags for the client (043 T1, 045 AC-3).
 
-    `saved_routes`/`database` are both driven by `DATABASE_URL`: the saved
-    routes feature has no offline mode, so it is on exactly when the database
-    is. The client hides the Saved UI when `saved_routes` is false.
+    Saved routes are local-first: the browser store always works, and the JSON
+    file sync is a separate, best-effort capability (`SAVED_SYNC=0` disables
+    only the backend path).
     """
-    database = bool(app_db.DATABASE_URL)
-    return {"saved_routes": database, "database": database}
+    return {
+        "saved_routes": True,
+        "sync": os.getenv("SAVED_SYNC", "1") != "0",
+        "store": "json",
+        "database": bool(app_db.DATABASE_URL),
+    }
 
 
 @app.on_event("startup")
