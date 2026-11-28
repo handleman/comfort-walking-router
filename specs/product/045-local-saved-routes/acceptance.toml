@@ -1,0 +1,43 @@
+# 045: local-first saved routes. The browser specs are the oracle for the
+# lifecycle/quota; the JSON store, scoping and version merge are unit-tested.
+
+[[check]]
+ac = "AC-1"
+kind = "exists"
+selector = "[data-testid='saved-walks']"
+viewport = "desktop"
+note = "Saved is available without a database (local-first)"
+
+[[check]]
+ac = "AC-1"
+kind = "click"
+selector = "[data-testid='saved-walks']"
+viewport = "desktop"
+note = "open the Saved dialog"
+
+[[check]]
+ac = "AC-1"
+kind = "wait_for"
+selector = "[data-testid='saved-walks-dialog']"
+viewport = "desktop"
+note = "the local store renders the dialog"
+
+[[covered_by]]
+ac = "AC-2"
+test = "frontend/e2e/saved-routes-quota.spec.ts"
+
+[[not_applicable]]
+ac = "AC-3"
+note = "tests/test_saved_store.py covers atomic writes, locks, version LWW, deletes, revision and bearer scoping"
+
+[[covered_by]]
+ac = "AC-4"
+test = "frontend/e2e/saved-routes-sync.spec.ts"
+
+[[not_applicable]]
+ac = "AC-5"
+note = "no browser surface: the removal is asserted by the gates and by `make swarm-test`/preflight without Postgres"
+
+[[not_applicable]]
+ac = "AC-6"
+note = "pytest/ruff/mypy + frontend check/lint/unit/e2e + the strict acceptance are the gates"

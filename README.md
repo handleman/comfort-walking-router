@@ -111,6 +111,25 @@ OpenStreetMap" plus any listed data providers. Photon/OSM results: "© OpenStree
 with Photon/Komoot credited as the geocoder. If you display a map alongside suggestions, keep the
 map's own attribution control intact (Leaflet's, plus Mapbox's when a Mapbox token is used).
 
+## Saved walks (local-first, 045)
+
+Routes and preferences are stored in the browser's `localStorage`; Saved works
+without a backend or database.
+
+- **Limit:** at most **300 routes / ~4 MB**. When full, the oldest **synced**
+  routes are evicted with a visible notice. If every route is unsynced the save
+  is refused — unsynced work is never silently deleted.
+- **TTL:** routes not recalled for **90 days** are swept on load. Recall
+  refreshes the timer.
+- **Sync:** `GET/PUT /saved-routes/snapshot` mirrors the browser into a
+  best-effort JSON file (`SAVED_ROUTES_FILE`, default `data/saved_routes.json`).
+  It is intentionally ephemeral on Render; each browser re-syncs its own copy.
+- **Sync code:** the anonymous bearer token, shown in the Saved dialog with a
+  warning (anyone with it can read/write those routes). Entering a code in
+  another browser adopts the holder, merges unsynced routes and pushes.
+- **Off:** `SAVED_SYNC=0` disables only the backend sync; local Saved keeps
+  working. No Postgres, no `DATABASE_URL`.
+
 ### Live-only acceptance
 
 The strict pass is hermetic (`ROUTE_FIXTURES=1`, no database), so a few ACs are
