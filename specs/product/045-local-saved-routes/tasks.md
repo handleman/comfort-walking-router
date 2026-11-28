@@ -1,6 +1,6 @@
 # 045 Local Saved Routes — Tasks
 
-- [ ] T1 (AC-1): **Local routes + prefs store.** Add `frontend/src/lib/savedStore.ts`
+- [x] T1 (AC-1): **Local routes + prefs store.** Add `frontend/src/lib/savedStore.ts`
   with the versioned `cwr:saved:v1` record (routes, prefs, pending deletes,
   last sync), local `list/save/recall/delete` and `get/updatePrefs`, a
   `last_accessed_at` refresh on recall, and a one-time migration that keeps

@@ -1,6 +1,6 @@
 # 045 Local Saved Routes — Spec
 
-Status: approved by grilling (2026-11-28); ready for the queue.
+Status: implemented (T1–T9 green, 2026-11-28; live round-trip verified).
 
 ## What / Why
 
