@@ -1,6 +1,6 @@
 # 005-saved-routes — Acceptance
 
-Generated: 2026-11-28T19:46:40Z · Verdict: **UNVERIFIED** (0 failed · 0 passed · 0 unverified · 3 n/a · 4 e2e)
+Generated: 2026-11-28T19:47:00Z · Verdict: **UNVERIFIED** (0 failed · 0 passed · 0 unverified · 3 n/a · 4 e2e)
 
 | AC | Verdict | Source | Evidence |
 | --- | --- | --- | --- |
