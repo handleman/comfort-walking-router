@@ -30,6 +30,23 @@ REPO = Path(__file__).resolve().parent.parent
 from swarm.drivers.acceptance import VIEWS, run_browser, served_app
 
 
+def _head_sha() -> str:
+    import subprocess
+
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=REPO,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout.strip()
+
+
 def _views() -> list[dict[str, Any]]:
     return [
         {"name": name, "width": width, "height": height}
@@ -109,6 +126,7 @@ def render_report(
     *,
     stamp: str,
     note: str = "",
+    commit: str = "",
 ) -> str:
     kind = str(target.get("kind", "local"))
     where = (
@@ -120,8 +138,10 @@ def render_report(
         f"# {spec} — Live acceptance",
         "",
         f"Generated: {stamp} · Target: {where}",
-        "",
     ]
+    if commit:
+        lines.append(f"Commit: {commit}")
+    lines.append("")
     if note:
         lines += [f"> {note}", ""]
     lines += ["| AC | Verdict | Evidence |", "| --- | --- | --- |"]
@@ -194,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
         if not verdicts:
             print(f"accept-live: {name} — no results (skipped)")
             continue
-        text = render_report(name, spec["target"], verdicts, stamp=stamp)
+        text = render_report(name, spec["target"], verdicts, stamp=stamp, commit=_head_sha())
         written.append(write_report(name, text))
         bad = [ac for ac, entry in verdicts.items() if entry["verdict"] != "PASS"]
         failed += len(bad)
@@ -209,6 +229,7 @@ def main(argv: list[str] | None = None) -> int:
             {},
             stamp=stamp,
             note="SKIPPED: the live target URL is not configured.",
+            commit=_head_sha(),
         )
         written.append(write_report(name, text))
         print(f"accept-live: {name} → SKIPPED (no target URL)")
