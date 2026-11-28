@@ -6,6 +6,7 @@
    */
   import { autoCenter, dismissRerouteWarning, reroute, start, stop, walkMode } from './walkMode'
   import type { WalkProfile } from './walkMode'
+  import { gpsPermissionDenied } from './gpsState'
   import WalkRerouteWarning from './WalkRerouteWarning.svelte'
   import WalkArrivedBanner from './WalkArrivedBanner.svelte'
   import type { LatLng } from './navigation/interpolate'
@@ -43,6 +44,12 @@
   </label>
 </div>
 
+{#if $gpsPermissionDenied}
+  <p class="gps-denied" role="status" data-testid="gps-denied-notice">
+    Location denied — simulating the walk
+  </p>
+{/if}
+
 {#if $walkMode.arrived}
   <WalkArrivedBanner />
 {/if}
@@ -63,5 +70,11 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+  }
+
+  .gps-denied {
+    margin: 0.5rem 0 0;
+    font-size: 0.85rem;
+    color: #8a6d1d;
   }
 </style>

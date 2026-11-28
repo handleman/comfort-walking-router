@@ -12,6 +12,7 @@
 import type { LatLng } from './interpolate'
 import type { OnFix, PositionFix, PositionProvider } from './positionProvider'
 import { SimulatedProvider } from './simulated'
+import { gpsPermissionDenied } from '../gpsState'
 
 /** `GeolocationPositionError.code` value for a denied permission request. */
 const PERMISSION_DENIED = 1
@@ -53,6 +54,9 @@ export class GpsProvider implements PositionProvider {
       (error) => {
         if (error.code !== PERMISSION_DENIED) return
         this.permissionDeniedMessage = error.message
+        // Mirror the denial into the shared store so the walk UI can render
+        // the "simulating the walk" notice (spec 007, T9, AC-3).
+        gpsPermissionDenied.set(error.message)
         this.startFallback()
       },
     )
@@ -68,6 +72,8 @@ export class GpsProvider implements PositionProvider {
       this.sim.stop()
       this.sim = null
     }
+    // The walk is over: clear the shared denial notice with the provider.
+    gpsPermissionDenied.set(null)
   }
 
   private emitFix(position: GeolocationPosition): void {

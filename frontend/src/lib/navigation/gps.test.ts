@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { get } from 'svelte/store'
 import { GpsProvider } from './gps'
+import { gpsPermissionDenied } from '../gpsState'
 import type { LatLng } from './interpolate'
 import type { PositionFix } from './positionProvider'
 
@@ -76,6 +78,7 @@ function collect(provider: GpsProvider): PositionFix[] {
 
 describe('GpsProvider', () => {
   afterEach(() => {
+    gpsPermissionDenied.set(null)
     vi.unstubAllGlobals()
     vi.useRealTimers()
   })
@@ -104,6 +107,9 @@ describe('GpsProvider', () => {
     geo.error({ code: 1, message: 'User denied geolocation' })
 
     expect(provider.permissionDeniedMessage).toBe('User denied geolocation')
+    // The shared store mirrors the denial so the walk UI can show the
+    // "simulating the walk" notice (spec 007, T9, AC-3).
+    expect(get(gpsPermissionDenied)).toBe('User denied geolocation')
     // The fallback emits its first fix immediately on start.
     expect(fixes).toHaveLength(1)
     expect(fixes[0]?.lat).toBeCloseTo(0, 6)
@@ -111,6 +117,19 @@ describe('GpsProvider', () => {
     vi.advanceTimersByTime(2000)
     expect(fixes.length).toBeGreaterThan(1)
     expect(geo.clearWatch).not.toHaveBeenCalled()
+  })
+
+  it('clears the shared denial store when the provider stops', () => {
+    vi.useFakeTimers()
+    const geo = stubGeolocation()
+    const provider = new GpsProvider(ROUTE)
+
+    provider.start()
+    geo.error({ code: 1, message: 'User denied geolocation' })
+    expect(get(gpsPermissionDenied)).toBe('User denied geolocation')
+
+    provider.stop()
+    expect(get(gpsPermissionDenied)).toBeNull()
   })
 
   it('stop() calls clearWatch with the watch id', () => {
