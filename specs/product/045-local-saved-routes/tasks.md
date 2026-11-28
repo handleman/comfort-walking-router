@@ -47,7 +47,7 @@
   that import the DB layer; no app runtime import may require Postgres. (DB
   tooling, env and the 005 rewrite are T9.)
 
-- [ ] T6 (AC-6): **Verification, docs and live round-trip.** Update app
+- [x] T6 (AC-6): **Verification, docs and live round-trip.** Update app
   docs/README/AGENTS/changelog for local-first saved routes, `SAVED_ROUTES_FILE`
   and `SAVED_SYNC`; run pytest, ruff, mypy, frontend check/lint/unit, the full
   e2e suite, the strict acceptance for 001–045 and a live file-store sync

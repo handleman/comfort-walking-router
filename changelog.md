@@ -23,8 +23,13 @@
   superseded by 045.
 - **Verification:** **217 pytest**, **162** frontend unit tests, **27 e2e**
   (including the new reload-persistence prefs case), ruff/mypy, svelte-check and
-  lint green; strict acceptance PASS for 004/005/043 with no database, and
-  `make swarm-test`/preflight green.
+  lint green; `make swarm-accept --strict` runs **19 specs with 0 failures**
+  (the five historical all-N/A specs — 006/008/010/029/035 — still report
+  UNVERIFIED, as before); `make swarm-test`/preflight green with no Postgres.
+- **Live round-trip (deployed Render, 2026-11-28):** `PUT /saved-routes/snapshot`
+  created a route (revision 1), `GET` restored it, an older version-0 push did
+  not replace version 2, a second bearer token saw an empty holder, and a
+  delete push removed it (revision 3). No database involved.
 - **Queue record:** T1/T2/T7 were green runs (T2/T7 manually recorded after the
   060 caps); T3–T5/T8 ended `correction_reverted`/`reviewer_blocked`/`wall_budget`
   and the operator finished and verified them with manual records. T9 (repo
