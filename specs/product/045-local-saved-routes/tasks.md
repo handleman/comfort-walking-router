@@ -59,7 +59,7 @@
   no Postgres process is needed, the 90-day/300-route policies are documented,
   and no operator-written feature code was added (the queue owns this spec).
 
-- [ ] T7 (AC-1): **Wire T1 into the app.** Replace the API calls in
+- [x] T7 (AC-1): **Wire T1 into the app.** Replace the API calls in
   `App.svelte` for list/save/recall/delete and prefs with `savedStore`
   (`listLocalRoutes`, `saveLocalRoute`, `recallLocalRoute`, `deleteLocalRoute`,
   `getLocalPrefs`, `updateLocalPrefs`), make Saved always available locally
