@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import comfort, fixtures, geocode_cache, geocoding, saved_routes
-from . import db as app_db
+from . import env as _env  # noqa: F401 - load local provider settings first
 from .cache import Cache
 from .config import get_mapbox_token
 from .geocoder import geocode_place
@@ -41,29 +41,13 @@ def get_capabilities() -> dict[str, object]:
         "saved_routes": True,
         "sync": os.getenv("SAVED_SYNC", "1") != "0",
         "store": "json",
-        "database": bool(app_db.DATABASE_URL),
     }
 
 
-@app.on_event("startup")
-def _migrate_schema() -> None:
-    """Run saved-routes migrations at boot when a database is configured (035),
-    so a Render/Neon `DATABASE_URL` works without a separate migrate step. A
-    missing/unreachable DB is logged, not fatal — route/geocode do not need it."""
-    if not app_db.DATABASE_URL:
-        return
-    try:
-        app_db.run_migrations()
-    except Exception as exc:  # noqa: BLE001 - a down DB is a data gap, not a crash
-        logging.getLogger(__name__).warning("saved-routes migrations skipped: %s", exc)
 cache = Cache()
 mapbox = MapboxProvider(access_token=get_mapbox_token())
 open_meteo = OpenMeteoProvider()
 weather_cache = WeatherCache()
-
-# Calls-vs-cache-hits counters for /route cache logging (AC-3).
-cache_hits = 0
-provider_calls = 0
 
 # Calls-vs-cache-hits counters for /route cache logging (AC-3).
 cache_hits = 0

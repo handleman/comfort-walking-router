@@ -14,7 +14,7 @@ import json
 import os
 import tempfile
 import threading
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,6 +37,160 @@ class CorruptStoreError(RuntimeError):
 # Descriptive compatibility aliases for callers that prefer a longer name.
 CorruptSavedStoreError = CorruptStoreError
 SavedStoreCorruptError = CorruptStoreError
+
+
+def _mutate_holder(
+    holder: str, mutate: Callable[[dict[str, Any]], Any]
+) -> Any:
+    """Apply one locked update; all public store operations stay synchronous."""
+    """Apply one synchronous, locked update to a holder's JSON record."""
+    path = _store_path()
+    with _locked(path):
+        document = _read_unlocked(path)
+        holders = document["holders"]
+        key = holder_key(holder)
+        record = holders.get(key)
+        if record is None:
+            record = _empty_holder()
+            holders[key] = record
+        result = mutate(record)
+        record["revision"] = _version(record) + 1
+        _write_unlocked(path, document)
+        return copy.deepcopy(result)
+
+
+def _legacy_route(holder_id: str, route: Mapping[str, Any]) -> dict[str, Any]:
+    result = copy.deepcopy(dict(route))
+    result["holder_id"] = holder_id
+    return result
+
+
+def save_route(
+    holder_id: str,
+    route_id: str,
+    request: dict[str, Any],
+    response: dict[str, Any],
+) -> dict[str, Any]:
+    """Insert or update a route using the same document as snapshot sync."""
+    timestamp = datetime.now(UTC).isoformat()
+
+    def update(record: dict[str, Any]) -> dict[str, Any]:
+        routes = record["routes"]
+        previous = routes.get(route_id)
+        version = _version(previous) + 1 if previous is not None else 1
+        route = dict(previous) if previous is not None else {}
+        route.update(
+            {
+                "id": route_id,
+                "version": version,
+                "updated_at": timestamp,
+                "last_accessed_at": timestamp,
+                "request": copy.deepcopy(request),
+                "response": copy.deepcopy(response),
+            }
+        )
+        route.setdefault("created_at", timestamp)
+        routes[route_id] = route
+        return _legacy_route(holder_id, route)
+
+    result = _mutate_holder(holder_id, update)
+    assert isinstance(result, dict)
+    return result
+
+
+def list_routes(holder_id: str) -> list[dict[str, Any]]:
+    """List only the holder's routes, newest first."""
+    routes = snapshot(holder_id)["routes"].values()
+    ordered = sorted(
+        routes,
+        key=lambda route: _timestamp_key(
+            route.get("created_at") or route.get("updated_at")
+        ),
+        reverse=True,
+    )
+    return [_legacy_route(holder_id, route) for route in ordered]
+
+
+def recall_route(holder_id: str, route_id: str) -> dict[str, Any] | None:
+    """Return a holder's route and refresh its retention timestamp."""
+    timestamp = datetime.now(UTC).isoformat()
+
+    def update(record: dict[str, Any]) -> dict[str, Any] | None:
+        route = record["routes"].get(route_id)
+        if route is None:
+            return None
+        route["last_accessed_at"] = timestamp
+        return _legacy_route(holder_id, route)
+
+    result = _mutate_holder(holder_id, update)
+    return result if isinstance(result, dict) else None
+
+
+def delete_route(holder_id: str, route_id: str) -> bool:
+    """Delete a holder's route without affecting any other holder."""
+    def update(record: dict[str, Any]) -> bool:
+        return record["routes"].pop(route_id, None) is not None
+
+    return bool(_mutate_holder(holder_id, update))
+
+
+def get_prefs(holder_id: str) -> dict[str, Any] | None:
+    """Return local preferences, or ``None`` when none have been saved."""
+    prefs = snapshot(holder_id)["prefs"]
+    if not prefs:
+        return None
+    result = copy.deepcopy(prefs)
+    result["holder_id"] = holder_id
+    return result
+
+
+def update_prefs(holder_id: str, prefs: dict[str, Any]) -> dict[str, Any]:
+    """Replace a holder's local preferences and return the saved value."""
+    def update(record: dict[str, Any]) -> dict[str, Any]:
+        record["prefs"] = copy.deepcopy(prefs)
+        result = copy.deepcopy(prefs)
+        result["holder_id"] = holder_id
+        return result
+
+    result = _mutate_holder(holder_id, update)
+    assert isinstance(result, dict)
+    return result
+
+
+def _accessed_at(route: Mapping[str, Any]) -> datetime | None:
+    for field in ("last_accessed_at", "updated_at", "created_at"):
+        value = route.get(field)
+        if not isinstance(value, str):
+            continue
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            continue
+        return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed
+    return None
+
+
+def sweep_expired_routes() -> int:
+    """Delete routes older than 90 days across all local holders."""
+    cutoff = datetime.now(UTC).timestamp() - 90 * 24 * 60 * 60
+    path = _store_path()
+    with _locked(path):
+        document = _read_unlocked(path)
+        deleted = 0
+        for record in document["holders"].values():
+            routes = record["routes"]
+            expired = [
+                route_id
+                for route_id, route in routes.items()
+                if (accessed := _accessed_at(route)) is not None
+                and accessed.timestamp() < cutoff
+            ]
+            for route_id in expired:
+                del routes[route_id]
+            deleted += len(expired)
+        if deleted:
+            _write_unlocked(path, document)
+        return deleted
 
 
 def holder_key(token_or_hash: str) -> str:
@@ -322,7 +476,14 @@ __all__ = [
     "CorruptSavedStoreError",
     "CorruptStoreError",
     "SavedStoreCorruptError",
+    "delete_route",
+    "get_prefs",
     "holder_key",
+    "list_routes",
     "merge",
+    "recall_route",
+    "save_route",
     "snapshot",
+    "sweep_expired_routes",
+    "update_prefs",
 ]
