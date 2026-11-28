@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-11-28 (harness history moved upstream; the pin becomes data)
+- **063 — harness history relocated.** `specs/harness/` (37 specs + ROADMAP, 009–054)
+  moved to `handleman-hq/specs/archive/` **with its commits** (68 of them), so this
+  repo queues only `specs/product/`. The name was the hazard: `specs/harness/` is the
+  factory's live `specs_dir`, so the same path meant "graveyard" here and "todo list"
+  there. Every pointer rewritten (`AGENTS.md`, `docs/reference.md`, the spec template,
+  the architect agent) and `swarm.yaml: harness_specs` is now empty.
+- **The pin is data.** New `harness/requirements.txt` declares `handleman-hq==0.8.2`;
+  `make swarm-test` compares the installed version against it and exits 1 on drift
+  (verified both ways). `AGENTS.md` no longer claims a prose pin, and says the CLI lives
+  at `harness/.venv/bin/hq` rather than on `PATH`.
+- **AGENTS.md is outer-agent only.** Rules added: every question/grilling round goes
+  through the `question` tool, and the queue never reads this file — crew behaviour comes
+  from the brief, the spec, the contract and `harness/agents/skills/`.
+- **Discovered while verifying:** a live run (`045 T7`) swept the whole dirty tree and
+  reverted seven operator files plus a staged `git rm`; the work survived only in
+  `<run>/reverted/`. Filed upstream as factory specs **064** (operator-edit attribution)
+  and **065** (`preflight.py:729` hardcodes `swarm/db.sh`; `make factory-audit` runs
+  `python` 2.7 in a non-login shell).
+
 ## 2026-11-28 (live parity, 90% visual gate, local autocomplete)
 - **043 live parity.** The map-pick builder now renders a real 52 px brand **Build route** pill and the destination label; the request closes the drawer, a root-level dimmed overlay with a white/brand spinner covers the app, and success leaves the drawer closed with the route drawn. A 20 s UI guard plus a 15 s compositor timeout guarantee no stuck spinner. `/route` is bounded by a 10 s corridor deadline; the live 042 coordinates answer **200 in ~3–10 s** with an honest weather-only score when OSM is unavailable (previously the Render gateway returned 502).
 - **Saved routes are hidden without a database.** `GET /capabilities` drives the mobile Saved button, save control and Saved-walks nav; the 503 API and the configured-DB flow are unchanged. Preference/saved fetches are skipped when the capability is false.
