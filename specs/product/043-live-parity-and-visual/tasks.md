@@ -4,7 +4,7 @@
   `saved_routes: true` + a separate `sync` flag; Saved is local-first and is
   never hidden. The original hide-when-no-DB behaviour was removed with the
   Postgres runtime.
-- [ ] T2 (AC-2): Add the missing builder CSS to `BottomDrawer.svelte` (52 px
+- [x] T2 (AC-2): Add the missing builder CSS to `BottomDrawer.svelte` (52 px
   brand pill, destination/error slots, 041 tokens), verify the Edit row opens
   the styled PreferencesSheet, and add a computed-style/unit or e2e assertion
   for the pill background/height/radius.
