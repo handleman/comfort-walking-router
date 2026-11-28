@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-11-28 (factory v0.9.0: green integrity)
+- **handleman-hq v0.9.0 pinned** (067 green integrity). The app is the pilot:
+  `hq spec-check --strict` reports **0 errors / 0 warnings** and `make
+  swarm-test`/preflight are green against the 45 product specs.
+- New release-gate surfaces: readiness (every product AC and open task names
+  an oracle), `hq accept --live` (declared live checks need a PASS report),
+  `hq verify-flake --changed`, `hq run --verify-only`, role-class timeouts,
+  tool telemetry, the auditor oracle and the mass-deletion guard.
+- **v1 stays for one release** (`SWARM_FLOW_V2=0`); removing it is a follow-up
+  after a pilot compares v2 green-rate/cost. Regenerate the app's live reports
+  before using `hq accept --live` as a release gate.
+
 ## 2026-11-28 (045: local-first saved routes, Postgres removed)
 - **Saved routes are local-first.** Routes and preferences live in
   `localStorage`; the 300-route/~4 MB cap evicts the oldest **synced** routes

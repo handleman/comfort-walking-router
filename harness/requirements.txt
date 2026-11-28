@@ -2,4 +2,4 @@
 # `make swarm-test` fails if the installed version drifts from this line.
 # Bump deliberately: read the factory changelog, then re-run `make swarm-health`
 # and `make swarm-accept` before pushing.
-handleman-hq==0.8.2
+handleman-hq==0.9.0
