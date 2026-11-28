@@ -11,6 +11,11 @@ import {
   listLocalRoutes,
   recallLocalRoute,
   saveLocalRouteWithResult,
+  getLocalPrefsSync,
+  listPendingDeletes,
+  savedStoreSync,
+  setLastSyncAt,
+  syncEnabled,
   updateLocalPrefs,
   type LocalSavedRoute,
 } from './savedStore'
@@ -173,4 +178,54 @@ export async function getPrefs(): Promise<Prefs> {
 export async function updatePrefs(prefs: Prefs): Promise<Prefs> {
   updateLocalPrefs(prefs)
   return getLocalPrefs()
+}
+
+export interface SyncResult {
+  synced: boolean
+  skipped?: string
+  revision?: number
+}
+
+/**
+ * Pull the bearer snapshot, merge it locally, push the local state and apply
+ * the canonical result. The browser remains the durable copy: an unreachable
+ * backend leaves localStorage untouched and the pending deletes queued.
+ */
+export async function syncSavedRoutes(): Promise<SyncResult> {
+  if (!syncEnabled()) return { synced: false, skipped: 'disabled' }
+  const token = ensureToken()
+  const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
+  const pull = await fetch('/saved-routes/snapshot', { headers })
+  if (!pull.ok) throw new Error(`saved-routes sync error ${pull.status}`)
+  const remote = (await pull.json()) as {
+    routes?: Record<string, unknown>
+    prefs?: Record<string, unknown>
+    revision?: number
+  }
+  savedStoreSync.applySnapshot(remote.routes ?? {}, remote.prefs)
+
+  const routes = savedStoreSync.routes()
+  const prefsMeta = getLocalPrefsSync()
+  const prefs = { ...getLocalPrefs(), version: prefsMeta.version, updated_at: prefsMeta.updated_at }
+  const deleted = listPendingDeletes()
+  const push = await fetch('/saved-routes/snapshot', {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({
+      routes: Object.fromEntries(routes.map((route) => [route.id, route])),
+      prefs,
+      deleted_ids: deleted,
+    }),
+  })
+  if (!push.ok) throw new Error(`saved-routes sync error ${push.status}`)
+  const canonical = (await push.json()) as {
+    routes?: Record<string, unknown>
+    prefs?: Record<string, unknown>
+    revision?: number
+  }
+  savedStoreSync.applySnapshot(canonical.routes ?? {}, canonical.prefs)
+  savedStoreSync.markSynced(Object.keys(canonical.routes ?? {}), true)
+  savedStoreSync.clearPendingDeletes(deleted)
+  setLastSyncAt(new Date().toISOString())
+  return { synced: true, revision: canonical.revision }
 }

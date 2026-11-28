@@ -10,6 +10,8 @@ import type { SavedRoute, RouteSnapshot, Prefs } from './savedRoutes'
 const LOCAL_ROUTES_KEY = 'swarm_local_saved_routes'
 const LOCAL_PREFS_KEY = 'swarm_local_prefs'
 const LOCAL_PENDING_DELETES_KEY = 'swarm_local_pending_deletes'
+const LOCAL_PREFS_SYNC_KEY = 'swarm_local_prefs_sync'
+const LOCAL_LAST_SYNC_KEY = 'swarm_local_last_sync'
 
 /** Quota (spec 045 T2): at most 300 routes and ~4 MB of stored JSON. */
 export const MAX_LOCAL_ROUTES = 300
@@ -41,8 +43,17 @@ export interface LocalSavedRoute extends SavedRoute {
   local: true
   /** Last time the route was recalled (or saved); drives the 90-day TTL. */
   last_accessed_at: string
+  /** Per-record LWW counter used by the snapshot endpoint. */
+  version: number
   /** False until the sync layer (T4) acks the route; never evict unsynced. */
   synced: boolean
+}
+
+/** Synchronisation metadata stored alongside preferences. */
+export interface LocalPrefsSync {
+  version: number
+  synced: boolean
+  updated_at: string
 }
 
 /** The stored collection shape; kept minimal and versioned by a key. */
@@ -56,24 +67,37 @@ interface StoredRouteCollection {
  * string `id` and a `snapshot` is accepted and upgraded; anything else is
  * dropped. Returns null for records that cannot be a saved route at all.
  */
-function toLocalRoute(record: unknown): LocalSavedRoute | null {
+function toLocalRoute(record: unknown, idHint?: string): LocalSavedRoute | null {
   if (!record || typeof record !== 'object') return null
-  const r = record as Partial<SavedRoute>
-  if (typeof r.id !== 'string' || !r.snapshot) return null
+  const r = record as Partial<SavedRoute> & {
+    request?: { name?: string; description?: string }
+    response?: RouteSnapshot & { name?: string; description?: string }
+  }
+  const id = typeof r.id === 'string' && r.id ? r.id : idHint
+  const snapshot = r.snapshot ?? r.response
+  if (!id || !snapshot || typeof snapshot !== 'object') return null
   const now = new Date().toISOString()
   const created_at = typeof r.created_at === 'string' && r.created_at ? r.created_at : now
   const updated_at = typeof r.updated_at === 'string' && r.updated_at ? r.updated_at : created_at
   const last = (r as Partial<LocalSavedRoute>).last_accessed_at
+  const name = r.name ?? r.request?.name ?? r.response?.name ?? snapshot.name
+  const description = r.description ?? r.request?.description ?? r.response?.description
   return {
-    ...(r as SavedRoute),
-    id: r.id,
-    name: typeof r.name === 'string' && r.name ? r.name : (r.snapshot.name ?? 'Saved route'),
-    snapshot: r.snapshot,
+    id,
+    name: typeof name === 'string' && name ? name : 'Saved route',
+    ...(description ? { description } : {}),
+    snapshot,
     created_at,
     updated_at,
     last_accessed_at: typeof last === 'string' && last ? last : updated_at,
     // Legacy records predate sync; treat them as unsynced so the quota never
     // evicts them silently.
+    version:
+      typeof (r as Partial<LocalSavedRoute>).version === 'number' &&
+      Number.isSafeInteger((r as Partial<LocalSavedRoute>).version) &&
+      ((r as Partial<LocalSavedRoute>).version ?? 0) >= 1
+        ? ((r as Partial<LocalSavedRoute>).version as number)
+        : 1,
     synced: (r as Partial<LocalSavedRoute>).synced === true,
     local: true,
   }
@@ -92,7 +116,9 @@ function migrateLegacyRoutes(): LocalSavedRoute[] | null {
             Array.isArray((parsed as StoredRouteCollection).routes)
           ? (parsed as StoredRouteCollection).routes
           : []
-      const routes = candidates.map(toLocalRoute).filter((r): r is LocalSavedRoute => r !== null)
+      const routes = candidates
+        .map((record) => toLocalRoute(record))
+        .filter((r): r is LocalSavedRoute => r !== null)
       // Only report a migration when something valid was found; returning
       // null lets readRoutes avoid persisting an empty collection over
       // un-migrated legacy data.
@@ -110,7 +136,9 @@ function migrateLegacyRoutes(): LocalSavedRoute[] | null {
  * over legacy data instead of resurrecting legacy records into it.
  */
 function normaliseRoutes(routes: LocalSavedRoute[]): LocalSavedRoute[] {
-  return routes.map(toLocalRoute).filter((r): r is LocalSavedRoute => r !== null)
+  return routes
+    .map((record) => toLocalRoute(record))
+    .filter((r): r is LocalSavedRoute => r !== null)
 }
 
 function readStoredRoutes(): LocalSavedRoute[] {
@@ -150,8 +178,14 @@ function readRoutes(): LocalSavedRoute[] {
 }
 
 /** Whether the sync layer is enabled. `SAVED_SYNC=0` disables only sync. */
-function syncEnabled(): boolean {
+export function syncEnabled(): boolean {
   try {
+    // Vite exposes this as VITE_SAVED_SYNC; the unprefixed name is retained as
+    // a window/localStorage override for embedded deployments and unit tests.
+    const configured =
+      (globalThis as { SAVED_SYNC?: string | number }).SAVED_SYNC ??
+      (import.meta.env?.VITE_SAVED_SYNC as string | undefined)
+    if (configured === 0 || configured === '0') return false
     return localStorage.getItem('cwr:saved:sync-disabled') !== '1'
   } catch {
     return true
@@ -180,6 +214,19 @@ export function listPendingDeletes(): string[] {
     return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
   } catch {
     return []
+  }
+}
+
+/** Clear only the deletes acknowledged by a successful snapshot push. Ids
+ * queued while that request was in flight remain pending for the next push. */
+export function clearPendingDeletes(ids: string[]): void {
+  if (ids.length === 0) return
+  const acknowledged = new Set(ids)
+  const remaining = listPendingDeletes().filter((id) => !acknowledged.has(id))
+  try {
+    localStorage.setItem(LOCAL_PENDING_DELETES_KEY, JSON.stringify(remaining))
+  } catch {
+    /* storage unavailable; leaving the queue alone is safe to retry */
   }
 }
 
@@ -296,6 +343,7 @@ export function saveLocalRouteWithResult(name: string, snapshot: RouteSnapshot):
     created_at: now,
     updated_at: now,
     last_accessed_at: now,
+    version: 1,
     synced: false,
     local: true,
   }
@@ -339,6 +387,33 @@ export function deleteLocalRoute(id: string): void {
   if (index === -1) return
   routes.splice(index, 1)
   writeRoutes(routes)
+  // A delete is durable locally immediately, but remains queued until the
+  // snapshot endpoint acknowledges it. Never drop this queue while offline.
+  queuePendingDeletes([id])
+}
+
+interface VersionedRecord {
+  version: number
+  updated_at: string
+}
+
+function timestampValue(value: string): number {
+  const parsed = Date.parse(value)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+/** Same version / updated_at / id ordering as app.saved_store._lww_key. */
+function compareVersioned(a: VersionedRecord, b: VersionedRecord, aId = '', bId = ''): number {
+  return (
+    a.version - b.version ||
+    timestampValue(a.updated_at) - timestampValue(b.updated_at) ||
+    a.updated_at.localeCompare(b.updated_at) ||
+    aId.localeCompare(bId)
+  )
+}
+
+function compareRouteVersions(a: LocalSavedRoute, b: LocalSavedRoute): number {
+  return compareVersioned(a, b, a.id, b.id)
 }
 
 /** Default local preferences. Mirrors savedRoutes.ts NO_DB_PREFS. */
@@ -371,6 +446,15 @@ export function updateLocalPrefs(prefs: Partial<Prefs>): void {
     const merged = { ...getLocalPrefs(), ...prefs }
     const payload = JSON.stringify(merged)
     localStorage.setItem(LOCAL_PREFS_KEY, payload)
+    const previous = getLocalPrefsSync()
+    localStorage.setItem(
+      LOCAL_PREFS_SYNC_KEY,
+      JSON.stringify({
+        version: previous.version + 1,
+        synced: false,
+        updated_at: new Date().toISOString(),
+      } satisfies LocalPrefsSync),
+    )
   } catch {
     /* storage unavailable or unserialisable; writes are silently ignored */
   }
@@ -379,4 +463,146 @@ export function updateLocalPrefs(prefs: Partial<Prefs>): void {
 /** Reset local preferences to the default values. */
 export function resetLocalPrefs(): void {
   updateLocalPrefs(DEFAULT_LOCAL_PREFS)
+}
+
+/** Preferences LWW metadata. It deliberately lives outside the public Prefs
+ * object so existing callers keep their stable preference shape. */
+export function getLocalPrefsSync(): LocalPrefsSync {
+  const fallback: LocalPrefsSync = { version: 1, synced: false, updated_at: '' }
+  try {
+    const raw = localStorage.getItem(LOCAL_PREFS_SYNC_KEY)
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw) as Partial<LocalPrefsSync>
+    return {
+      version:
+        typeof parsed.version === 'number' &&
+        Number.isSafeInteger(parsed.version) &&
+        parsed.version >= 1
+          ? parsed.version
+          : 1,
+      synced: parsed.synced === true,
+      updated_at: typeof parsed.updated_at === 'string' ? parsed.updated_at : '',
+    }
+  } catch {
+    return fallback
+  }
+}
+
+/** Last successful snapshot acknowledgement, used by the status line. */
+export function getLastSyncAt(): string | null {
+  try {
+    return localStorage.getItem(LOCAL_LAST_SYNC_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** Record a successful snapshot acknowledgement for the status line. */
+export function setLastSyncAt(value: string): void {
+  try {
+    localStorage.setItem(LOCAL_LAST_SYNC_KEY, value)
+  } catch {
+    /* storage unavailable; the next sync will retry */
+  }
+}
+
+/** Internal sync primitives. Keeping the storage operations here lets the
+ * engine in savedRoutes.ts focus on request/merge/retry orchestration. */
+export const savedStoreSync = {
+  routes(): LocalSavedRoute[] {
+    return readRoutes()
+  },
+  replaceRoutes(routes: LocalSavedRoute[]): void {
+    writeRoutes(routes)
+  },
+  /** Merge a bearer snapshot into local storage. Only routes previously
+   * acknowledged by the server may be removed because they are absent. */
+  applySnapshot(
+    remoteRoutes: Record<string, unknown>,
+    remotePrefs?: Record<string, unknown>,
+  ): void {
+    const pending = new Set(listPendingDeletes())
+    const remote = new Map<string, LocalSavedRoute>()
+    for (const [id, value] of Object.entries(remoteRoutes ?? {})) {
+      const route = toLocalRoute(value, id)
+      if (route) remote.set(id, { ...route, synced: true })
+    }
+    const local = readRoutes()
+    const merged: LocalSavedRoute[] = []
+    const seen = new Set<string>()
+    for (const route of local) {
+      if (pending.has(route.id)) continue
+      const incoming = remote.get(route.id)
+      seen.add(route.id)
+      if (!incoming) {
+        // An unsynced route is new local work and must survive every pull.
+        if (!route.synced) merged.push(route)
+        continue
+      }
+      merged.push(compareRouteVersions(incoming, route) >= 0 ? incoming : route)
+    }
+    for (const [id, route] of remote) {
+      if (!seen.has(id) && !pending.has(id)) merged.push(route)
+    }
+    writeRoutes(merged)
+
+    if (remotePrefs && Object.keys(remotePrefs).length > 0) {
+      const localMeta = getLocalPrefsSync()
+      const remoteMeta: LocalPrefsSync = {
+        version:
+          typeof remotePrefs.version === 'number' && Number.isSafeInteger(remotePrefs.version)
+            ? Math.max(1, remotePrefs.version)
+            : 1,
+        synced: true,
+        updated_at: typeof remotePrefs.updated_at === 'string' ? remotePrefs.updated_at : '',
+      }
+      if (compareVersioned(remoteMeta, localMeta) >= 0 || localMeta.synced) {
+        const { version: _version, updated_at: _updatedAt, synced: _synced, ...prefs } = remotePrefs
+        void _version
+        void _updatedAt
+        void _synced
+        try {
+          localStorage.setItem(
+            LOCAL_PREFS_KEY,
+            JSON.stringify({ ...DEFAULT_LOCAL_PREFS, ...(prefs as Partial<Prefs>) }),
+          )
+        } catch {
+          /* storage unavailable */
+        }
+        this.writePrefsSync(remoteMeta)
+      }
+    }
+  },
+  markAllUnsynced(): void {
+    writeRoutes(readStoredRoutes().map((route) => ({ ...route, synced: false })))
+    this.writePrefsSync({ ...getLocalPrefsSync(), synced: false })
+  },
+  pendingDeletes: listPendingDeletes,
+  clearPendingDeletes,
+  prefsSync: getLocalPrefsSync,
+  writePrefsSync(meta: LocalPrefsSync): void {
+    try {
+      localStorage.setItem(LOCAL_PREFS_SYNC_KEY, JSON.stringify(meta))
+    } catch {
+      /* storage unavailable; sync can be retried */
+    }
+  },
+  markSynced(routeIds: string[], prefsAcknowledged: boolean): void {
+    const ids = new Set(routeIds)
+    if (ids.size > 0) {
+      writeRoutes(
+        readStoredRoutes().map((route) => (ids.has(route.id) ? { ...route, synced: true } : route)),
+      )
+    }
+    if (prefsAcknowledged) {
+      this.writePrefsSync({ ...getLocalPrefsSync(), synced: true })
+    }
+  },
+  recordSync(at = new Date().toISOString()): void {
+    try {
+      localStorage.setItem(LOCAL_LAST_SYNC_KEY, at)
+    } catch {
+      /* storage unavailable */
+    }
+  },
 }
