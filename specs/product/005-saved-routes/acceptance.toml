@@ -1,28 +1,47 @@
-# 005: saved routes need a database and save/recall interaction.
-[[not_applicable]]
-ac = "AC-1"
-note = "live-only: save/recall/delete needs Postgres; `make swarm-db-up && make accept-live` (live.toml, acceptance-live.md)"
+# 005: the durable saved-routes contract. Storage is local-first (045); the
+# browser e2e specs are the oracle, and the JSON/API behaviour is unit-tested.
 
-[[not_applicable]]
+[[check]]
+ac = "AC-1"
+kind = "exists"
+selector = "[data-testid='saved-walks']"
+viewport = "desktop"
+note = "Saved is available without a database (local-first)"
+
+[[check]]
+ac = "AC-1"
+kind = "click"
+selector = "[data-testid='saved-walks']"
+viewport = "desktop"
+note = "open the local Saved dialog"
+
+[[check]]
+ac = "AC-1"
+kind = "wait_for"
+selector = "[data-testid='saved-walks-dialog']"
+viewport = "desktop"
+note = "the dialog renders from localStorage"
+
+[[covered_by]]
 ac = "AC-2"
-note = "prefs persistence is database behaviour"
+test = "frontend/e2e/preferences.spec.ts"
 
 [[not_applicable]]
 ac = "AC-3"
-note = "migrations are database behaviour"
+note = "tests/test_saved_store.py covers version LWW, deletes, scoping, locking and the snapshot endpoints"
 
-[[not_applicable]]
+[[covered_by]]
 ac = "AC-4"
-note = "cache regression is backend behaviour"
+test = "frontend/e2e/saved-routes-sync.spec.ts"
 
-[[not_applicable]]
+[[covered_by]]
 ac = "AC-5"
-note = "pytest/ruff/mypy gates"
+test = "frontend/e2e/saved-routes-quota.spec.ts"
 
 [[not_applicable]]
 ac = "AC-6"
-note = "cross-holder access is an API authorization check"
+note = "tests/test_saved_store.py asserts holder isolation and hashed storage"
 
 [[not_applicable]]
 ac = "AC-7"
-note = "retention sweep is a database job"
+note = "pytest/ruff/mypy + frontend check/lint/unit/e2e are the gates"

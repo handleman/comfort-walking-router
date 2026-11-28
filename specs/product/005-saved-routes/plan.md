@@ -1,21 +1,50 @@
 # 005 Saved Routes — Plan
 
 ## Approach
-Storage slice per ADR-004/ADR-007: Postgres repo + migrations behind the existing interface, opaque-bearer pseudo-auth, 90-day route TTL, thin API, minimal Svelte save/recall UI. Reference spec AC-1..AC-7.
 
-## Steps
-1. Repo + migrations: `holders` / `routes` / `prefs` tables, up/down, Postgres service for dev/CI (AC-3, AC-5).
-2. Identity: token mint (128-bit, hashed storage) + first-run bootstrap + repo-layer holder scoping; cross-holder → 404; leak audit (logs/URLs/errors) (AC-6).
-3. API: save/list/recall/delete routes (recall refreshes `last_accessed_at`) + get/update prefs; transactional tests (AC-1, AC-2).
-4. TTL sweep for 90-day-expired routes; prefs persist (AC-7).
-5. Frontend: save button, saved list + recall + delete, prefs editor, invisible token bootstrap (AC-1, AC-2).
-6. Regression: SQLite cache suite (001 AC-3) + full gates green (AC-4, AC-5).
+Browser-first storage with a best-effort server cache (045 decisions):
+
+1. **`frontend/src/lib/savedStore.ts`** — the localStorage store: namespaced
+   keys, migration from the legacy token, quota + synced-only eviction, the
+   90-day sweep, pending-delete queue and version metadata.
+2. **`frontend/src/lib/savedRoutes.ts`** — the app-facing wrappers
+   (`saveRoute`, `listRoutes`, `recallRoute`, `deleteRoute`, `getPrefs`,
+   `updatePrefs`) and the snapshot sync engine (`syncSavedRoutes`,
+   `adoptSyncCode`).
+3. **`app/saved_store.py`** — the JSON file store: holder hash, locked
+   read/modify/write, atomic replace, version LWW, deletes and `revision`.
+4. **`app/saved_routes.py`** — `GET/PUT /saved-routes/snapshot` with a DB-free
+   bearer holder; `app/main.py` reports `saved_routes: true`, a separate
+   `sync` flag and `store: "json"` from `/capabilities`.
+5. **`frontend/src/App.svelte`** — the Saved dialog (local list, recall/delete,
+   status, Retry, copyable sync code, code entry) and the quota notice.
+6. **Removal** — Postgres, Alembic, psycopg, migrations, DB repositories,
+   `DATABASE_URL`, `harness/db.sh` and the DB make targets are gone; 004/005
+   acceptance no longer depends on a database.
+
+## Data flow
+
+```
+Browser localStorage (durable)
+  routes + prefs + pending deletes + last sync
+        │  pull GET /saved-routes/snapshot
+        │  merge (version LWW, stale-synced delete)
+        │  push PUT {routes, prefs, deleted_ids}
+        ▼
+Server JSON file (best-effort cache)
+  holders[token_sha256] = {routes, prefs, revision}
+```
+
+Load: sweep TTL → pull → merge → push local changes. A mutation schedules a
+debounced sync; a failure keeps local state and queues the change for Retry.
 
 ## Risks / Open Questions
-- Postgres in dev/CI is new infra — container/service pinned at scaffold; cache tests remain SQLite-only.
-- Depends on 001 (routes to save); independent of 004/006/007/008.
 
-## Swarm queue (2026-11-08)
-`tasks.md` is normalized into nine one-line tasks (db, migrations, auth, two repos, API, TTL,
-frontend, cache regression). Projecting Postgres and setting `DATABASE_URL` is a human/infra note:
-DB-backed tests skip when it is unset.
+- The JSON file resets on a free Render deploy/restart. The browser copy is the
+  durable one and re-syncs, so this is acceptable for v1.
+- Single uvicorn worker only; the lock + atomic replace protect concurrent
+  requests in one process, not multiple replicas.
+- A sync code grants read/write access to the anonymous holder. The UI warns;
+  there is no rotation in v1.
+- Quota is counted from the serialized store, so very large single snapshots can
+  hit the ~4 MB cap before 300 routes.

@@ -1,5 +1,5 @@
 # 004: the summary chip renders applied_preference + preference_source; the
-# manual override needs the prefs endpoint (Postgres) and lives in live.toml.
+# manual override persists in the local saved-routes store (045).
 [[check]]
 ac = "AC-1"
 kind = "route_request"
@@ -35,11 +35,9 @@ note = "the weather snapshot is rendered"
 ac = "AC-2"
 note = "auto-rule is unit-tested with fixtures, not a browser surface"
 
-[[check]]
+[[covered_by]]
 ac = "AC-3"
-kind = "exists"
-selector = "[data-testid='comfort-panel']"
-viewport = "desktop"
+test = "frontend/e2e/preferences.spec.ts"
 
 [[not_applicable]]
 ac = "AC-4"

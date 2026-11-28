@@ -8,9 +8,8 @@ import {
   setGeolocation,
 } from './helpers'
 
-// Preferences live in Postgres (spec 005, ADR-007); without DATABASE_URL the
-// panel correctly shows an API error. That is a human gate, not a UI regression.
-test.skip(!process.env.DATABASE_URL, 'prefs need Postgres (005 human gate)')
+// Preferences live in localStorage (spec 045/005): the panel needs no backend,
+// so these scenarios run in the hermetic fixture stand.
 
 test('comfort panel exposes the shade segments and quieter switch', async ({ page }) => {
   await enableFixturesMode(page)
@@ -88,4 +87,22 @@ test('repeating an identical route query renders the cached result without a sec
 
   await expect(page.locator('section.route-summary .duration')).toBeVisible()
   expect(routeRequestCount()).toBe(1)
+})
+
+test('a manual preference survives a reload', async ({ page }) => {
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.goto('/')
+
+  const panel = page.locator('[data-testid="comfort-panel"]')
+  await panel.locator('[data-testid="shade-more"]').click()
+  await expect(panel.locator('[data-testid="shade-more"]')).toHaveAttribute('aria-pressed', 'true')
+
+  await page.reload()
+
+  const reloaded = page.locator('[data-testid="comfort-panel"]')
+  await expect(reloaded.locator('[data-testid="shade-more"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
 })

@@ -1,5 +1,36 @@
 # Changelog
 
+## 2026-11-28 (045: local-first saved routes, Postgres removed)
+- **Saved routes are local-first.** Routes and preferences live in
+  `localStorage`; the 300-route/~4 MB cap evicts the oldest **synced** routes
+  with a visible notice and refuses a save when every route is unsynced. The
+  silent 90-day-from-last-access sweep runs on load and recall refreshes it.
+- **JSON sync cache.** `app/saved_store.py` backs
+  `GET/PUT /saved-routes/snapshot` with one file (`SAVED_ROUTES_FILE`, default
+  `data/saved_routes.json`), a `flock` + thread lock and atomic `os.replace`.
+  The server merges by per-route version (LWW), applies acknowledged deletes,
+  keeps unsynced local work, and returns a canonical snapshot + revision.
+- **Sync lifecycle and code.** Pull on load, debounced push after each change,
+  offline queue/retry, status (`Saved locally / Syncing / Synced / Offline — will
+  retry`), last sync, Retry. The bearer token is a copyable **sync code** with a
+  read/write warning; entering one adopts the holder, merges unsynced routes and
+  pushes. `SAVED_SYNC=0` disables only the backend path.
+- **Postgres removed.** `app/db.py`, `app/migrations`, the DB repositories, the
+  old CRUD/prefs endpoints, psycopg/Alembic, `DATABASE_URL`, `harness/db.sh`,
+  the `DB_ENV`/`swarm-db-*` Makefile surface, `db:`/`drivers.db:` in
+  `swarm.yaml` and the DB live checks are gone. 005 is rewritten to the
+  local/JSON contract and 004 AC-3 runs hermetically; 043 AC-1 is marked
+  superseded by 045.
+- **Verification:** **217 pytest**, **162** frontend unit tests, **27 e2e**
+  (including the new reload-persistence prefs case), ruff/mypy, svelte-check and
+  lint green; strict acceptance PASS for 004/005/043 with no database, and
+  `make swarm-test`/preflight green.
+- **Queue record:** T1/T2/T7 were green runs (T2/T7 manually recorded after the
+  060 caps); T3–T5/T8 ended `correction_reverted`/`reviewer_blocked`/`wall_budget`
+  and the operator finished and verified them with manual records. T9 (repo
+  tooling + spec rewrite) is operator work because `harness/`, `Makefile`,
+  `swarm.yaml` and `specs/` are outside the run allowlist.
+
 ## 2026-11-28 (harness history moved upstream; the pin becomes data)
 - **063 — harness history relocated.** `specs/harness/` (37 specs + ROADMAP, 009–054)
   moved to `handleman-hq/specs/archive/` **with its commits** (68 of them), so this

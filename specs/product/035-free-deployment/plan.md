@@ -3,7 +3,8 @@
 ## Recommendation
 
 Render free web service, one origin: the FastAPI app serves the API and the
-built Svelte `dist/`. Neon free Postgres for saved-routes (optional). Rationale:
+built Svelte `dist/`. No database: 045 stores saved routes in the browser and
+syncs a best-effort JSON file. Rationale:
 
 - The frontend already calls the API on **relative paths** (verified:
   `App.svelte`, `walkMode.ts` fetch `/route`; `savedRoutes.ts` fetches
@@ -22,7 +23,7 @@ phone browser ──HTTPS──► Render web service (FastAPI)
                            ├── GET  /                → frontend/dist/index.html
                            ├── POST /route           → live Mapbox + Overpass + weather
                            ├── GET  /geocode, /reverse
-                           └── /saved-routes*        → Neon Postgres (optional)
+                           └── /saved-routes/snapshot → JSON file cache (best effort)
 ```
 
 ## Steps
@@ -38,13 +39,14 @@ phone browser ──HTTPS──► Render web service (FastAPI)
 3. **Deploy config.** Add a `render.yaml` (or `Dockerfile` + `Procfile`) with:
    build command `npm --prefix frontend ci && npm --prefix frontend run build`,
    start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, and the env
-   keys (`MAPBOX_TOKEN`, `DATABASE_URL`, `OVERPASS_MIRROR_URL`) as
-   `envVarGroups`/`envVars` referencing platform secrets. Add `.dockerignore`
+   keys (`MAPBOX_TOKEN`, `OVERPASS_MIRROR_URL`) as `envVarGroups`/`envVars`
+   referencing platform secrets. Add `.dockerignore`
    already covers node_modules/venvs.
 4. **Env vars.** `MAPBOX_TOKEN` (backend-only; the frontend uses Leaflet, no
-   key), optional `DATABASE_URL` from Neon. Document in `docs/runbooks/deploy.md`.
-5. **DB (optional).** Neon free Postgres → `DATABASE_URL`; without it, the app
-   must keep skipping saved-routes gracefully (it already does).
+   key); optional `SAVED_ROUTES_FILE`/`SAVED_SYNC` for saved-route sync.
+   Document in `docs/runbooks/deploy.md`.
+5. **Saved routes.** Local-first (045): no database. The JSON sync file is
+   ephemeral on Render; the browser copy is durable and re-syncs.
 6. **Runbook.** `docs/runbooks/deploy.md`: create the Render service, set the
    secrets, deploy, the free-tier caveats (spin-down after 15 min idle → ~1 min
    first-load, ephemeral disk → route cache resets, 5 GB/mo bandwidth), and how

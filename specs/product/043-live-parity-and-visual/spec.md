@@ -12,8 +12,8 @@ and could not reliably plan a route:
 - a map-pick route can hang on the public OSM corridor lookup and the Render
   gateway returns **502** (the same coordinates answered 200 once, then timed
   out; the browser shows "Route planning failed (502)");
-- **Saved** is shown although the deployment has no `DATABASE_URL`; the API
-  correctly returns 503, but the UI still offers the feature;
+- **Saved** was shown although the deployment had no database; the API
+  returned 503 (045 later made Saved local-first, so it now works without one);
 - the spinner overlay was not visible in the captured upload because the request
   failed before the overlay state was observable.
 
@@ -29,8 +29,8 @@ destination, a styled preference summary and a **Build route** pill. I tap it:
 the builder closes, a dimmed overlay with a centered spinner owns the screen,
 the route is calculated from the real provider within a bounded time, the
 overlay dissolves and the drawn route opens the compact summary. A failed
-request reopens the builder with an honest error. When the deployment has no
-database, **Saved** and **Saved walks** do not appear at all.
+request reopens the builder with an honest error. **Saved** works locally
+(`localStorage`) without a database, since 045.
 
 ## Scope
 
@@ -39,8 +39,8 @@ database, **Saved** and **Saved walks** do not appear at all.
   outlive the gateway.
 - `frontend/src/lib/components/BottomDrawer.svelte` — the builder CTA,
   destination, error and spacing in the 041 visual language.
-- `frontend/src/App.svelte`, `frontend/src/lib/savedRoutes.ts` — a capability
-  probe that hides Saved/Saved walks when the database is not configured.
+- `frontend/src/App.svelte`, `frontend/src/lib/savedRoutes.ts` — Saved is local
+  (045), so the dialog is available without a database.
 - `frontend/e2e/build-route.spec.ts` (042 T4), `acceptance.toml`, `live.toml` —
   the spinner/visual evidence and the live route check.
 - `specs/product/042-map-destination-build-flow/*` — the restored e2e oracle and
@@ -49,16 +49,17 @@ database, **Saved** and **Saved walks** do not appear at all.
 ## Non-goals
 
 - Changing the 040 typed auto-plan or the 041 frame layout.
-- Adding a database to the deployment; the feature is hidden, not faked.
+- Adding a database to the deployment; saved routes are local-first (045).
 - A new routing provider or a progress percentage.
 - Replacing the Figma design checks; 062 adds the pixel-similarity gate.
 
 ## Acceptance Criteria
 
-- [ ] AC-1: **No database, no Saved.** When `DATABASE_URL` is not configured,
-  the app hides the mobile Saved button, the save-route control and the nav
-  Saved-walks entry, and never opens the saved dialog. The API keeps returning
-  503. A configured database restores the feature unchanged.
+- [ ] AC-1: **Saved works without a database.** Superseded by 045: when no
+  backend store is configured, the mobile Saved button, the save-route control
+  and the nav Saved-walks entry still work against `localStorage`, and the
+  dialog opens. The JSON sync path is optional (`SAVED_SYNC=0` disables it) and
+  never blocks local Saved.
 - [ ] AC-2: **Builder matches the 041 language.** The no-route builder renders a
   brand pill **Build route** (52 px, radius, white label, icon/spacing), the
   destination and error slots are legible, and the preference summary/Edit row

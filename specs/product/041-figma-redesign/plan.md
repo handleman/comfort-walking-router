@@ -55,9 +55,9 @@ the exact values the brief does not carry (colours, sizes, copy, states).
   operator updates 040's `layout.toml`/`acceptance.toml` to the new regions
   (same test ids); the 040 prose is left alone to avoid reopening its done
   ledger.
-- **Preferences need Postgres.** Acceptance runs without a DB; the checks assert
-  the controls exist and are accessible, and the e2e preferences test keeps its
-  existing DB skip.
+- **Preferences are local (045).** Acceptance needs no DB; the checks assert
+  the controls exist and are accessible; the e2e preferences test runs in the
+  hermetic stand.
 - **No route alternatives.** The design's second card/fastest row are omitted
   and recorded as deviations; no fake numbers.
 - **Fonts.** Inter is self-hosted via `@fontsource-variable/inter`; the fallback

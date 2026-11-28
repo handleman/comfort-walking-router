@@ -28,7 +28,7 @@ the exact argv (`npm --prefix frontend run build`, then
 ## Limits
 
 The suite is not a regression oracle for live providers (the fixtures pin the
-answers); `test-results/` is gitignored; the three `preferences` specs need the
-local Postgres (they skip without it).
+answers); `test-results/` is gitignored; the `preferences` specs run against the
+local saved-routes store and need no database.
 
 Ran while writing: `make e2e` — 12 passed.

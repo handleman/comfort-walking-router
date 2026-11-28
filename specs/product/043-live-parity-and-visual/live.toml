@@ -6,13 +6,6 @@ kind = "remote"
 url = "https://comfort-walking-router.onrender.com/"
 
 [[check]]
-ac = "AC-1"
-kind = "absent"
-selector = "[data-testid='saved-walks']"
-viewport = "desktop"
-note = "no DATABASE_URL: Saved walks is hidden"
-
-[[check]]
 ac = "AC-5"
 kind = "exists"
 selector = "#map"

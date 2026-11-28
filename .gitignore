@@ -62,4 +62,4 @@ playwright-report/
 cache/
 
 # 045: the JSON saved-routes sync cache is local/ephemeral.
-data/saved_routes.json
+data/

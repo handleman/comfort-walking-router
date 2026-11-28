@@ -29,14 +29,14 @@ live providers (Mapbox, Overpass, weather), with no per-month fee.
 | Railway | ❌ | $5 one-time / $1 free credit — a few hours of runtime. |
 | Vercel | ⚠️ | Free static is fine, but serverless Python has cold starts, no persistent disk, and function time caps that the ~40 s Overpass corridor call would exceed. Frontend-only fallback. |
 | Koyeb | ❌ | Card + $29 hold required. |
-| **Neon** (Postgres) | ✅ | 1 GB, 100 CU-hrs/mo, scales to zero, no expiration — the free DB for saved-routes. |
+| **Neon** (Postgres) | — | Not used: 045 made saved routes local-first (browser `localStorage`), with a JSON file as the best-effort sync cache. |
 
 **Recommendation:** Render's free web service, one service serving both the
 FastAPI API and the built `frontend/dist/`. The frontend already calls the API
 on relative paths (`/route`, `/geocode`, `/saved-routes`), so a same-origin
-deploy needs **no CORS and no API-base-URL rework**. Saved-routes (Postgres) is
-optional for the walk demo: use Neon's free tier, or leave it down (the app
-already skips/says-so without `DATABASE_URL`).
+deploy needs **no CORS and no API-base-URL rework**. Saved routes need no database:
+they live in the browser (045), with a best-effort JSON sync file on the
+service (ephemeral; the browser copy re-syncs).
 
 ## Scope
 
@@ -45,9 +45,10 @@ already skips/says-so without `DATABASE_URL`).
   from the FastAPI app.
 - `app/main.py` mounts the built `dist/` as static files and serves `index.html`
   at `/` (only when the build exists — local `make dev` is unchanged).
-- Documented env vars: `MAPBOX_TOKEN` (backend-only), `DATABASE_URL`
-  (optional, Neon), `OVERPASS_MIRROR_URL` (optional).
-- A `docs/runbooks/deploy.md` page: the exact Render/Neon setup, the free-tier
+- Documented env vars: `MAPBOX_TOKEN` (backend-only), `OVERPASS_MIRROR_URL`
+  (optional), `SAVED_ROUTES_FILE` (optional JSON sync path) and `SAVED_SYNC`
+  (`0` disables the backend sync).
+- A `docs/runbooks/deploy.md` page: the exact Render setup, the free-tier
   caveats (spin-down, cold start, ephemeral disk, bandwidth), and how to update
   the deployment.
 - Reconciling any frontend API path that does not match a backend route
@@ -70,8 +71,9 @@ already skips/says-so without `DATABASE_URL`).
 - **AC-3 — Real GPS walk works.** Over HTTPS, the walk mode reads the device
   geolocation, starts a route, and shows the off-route/reroute banner when the
   operator walks away from it.
-- **AC-4 — No secret is committed.** `MAPBOX_TOKEN` and `DATABASE_URL` live only
-  in the platform's env vars; the repo carries placeholders, never the values.
+- **AC-4 — No secret is committed.** `MAPBOX_TOKEN` (and any optional mirror
+  token) lives only in the platform's env vars; the repo carries placeholders,
+  never the values.
 - **AC-5 — The cost is $0.** The deployment uses only the free tier; no card on
   file is required for Render's free web service.
 - **AC-6 — Documented.** `docs/runbooks/deploy.md` names the exact steps and the

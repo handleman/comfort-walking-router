@@ -20,7 +20,8 @@ Product under both loops: comfort-first walking router ("Google Maps for walks")
 | --- | --- | --- |
 | `001-example-app` | done (T1–T11); live demo gate open | Scored route + explanation, SQLite cache |
 | `004-weather-sun` | done (T1–T5) | Open-Meteo auto preference + manual override |
-| `005-saved-routes` | code done; live Postgres gate open | No-accounts Postgres routes + prefs (ADR-007) |
+| `005-saved-routes` | done; local-first (045) | Browser-local routes + prefs, JSON sync cache |
+| `045-local-saved-routes` | T1–T5/T8 green; T6/T9 in progress | localStorage primary, 300-route/4 MB cap, 90-day TTL, sync code |
 | `006-comfort-plus` | done (T1–T5) | Lighting + traffic toggles, regression matrix |
 | `007-live-position` | T1–T9 done; T10 open (mount walk mode) | Walk-mode marker, drift warning, arrival, no auto-reroute |
 | `008-mapbox-routing` | done (T1–T4); needs a real token to demo | OSRM interim → Mapbox behind the provider interface |
@@ -60,7 +61,7 @@ make swarm-test    # harness install check (hq --version + preflight)
 make e2e           # browser suite (build + fixture backend + playwright)
 make swarm-health   # app tests + e2e; non-zero when the stand is broken
 make swarm-accept   # spec acceptance pass (ARGS="--selftest --strict")
-make accept-live    # live-only ACs: real Mapbox, Postgres, the Render deployment
+make accept-live    # live-only ACs: real Mapbox and the Render deployment
 
 cd frontend && npm run check && npm run build
 ```
@@ -79,7 +80,7 @@ The app venv (`.venv`) and the harness venv (`harness/.venv`) are separate; do n
 
 | Command | Proves |
 | --- | --- |
-| `make test` | 218 app pytest (route contract, comfort scoring, saved-routes DB paths). |
+| `make test` | app pytest (route contract, comfort scoring, the saved-routes JSON store). |
 | `make lint` | `ruff check .` — style + enabled static rules. |
 | `make typecheck` | `mypy app tests` — backend type safety. |
 | `make swarm-test` | 724 harness unit tests (queue, guards, prompts, ledger). |
@@ -87,7 +88,7 @@ The app venv (`.venv`) and the harness venv (`harness/.venv`) are separate; do n
 | `make smoke-live` | one real Munich route through the live providers. |
 | `make swarm-preflight` | models/keys/venvs/gates usable before the first LLM call. |
 
-Runbooks: [local-postgres](docs/runbooks/local-postgres.md), [e2e-suite](docs/runbooks/e2e-suite.md),
+Runbooks: [e2e-suite](docs/runbooks/e2e-suite.md),
 [verification](docs/runbooks/verification.md), [deploy](docs/runbooks/deploy.md). Harness internals: [handleman-hq docs](https://github.com/handleman/handleman-hq/tree/main/docs).
 
 **Live deployment:** https://comfort-walking-router.onrender.com/ (Render free tier, auto-redeploys on every commit to `main`).
@@ -118,15 +119,12 @@ declared `live-only` in `acceptance.toml` instead of being faked there:
 | Spec | AC | Needs |
 | --- | --- | --- |
 | 008 mapbox-routing | AC-1 | real Mapbox (the `.env` token) |
-| 004 weather-sun | AC-3 | manual prefs persist (Postgres) |
-| 005 saved-routes | AC-1 | save/recall/delete (Postgres) |
 | 035 free-deployment | AC-1/AC-2 | https://comfort-walking-router.onrender.com/ |
 
 Each declares a `live.toml`; `make accept-live` serves the same build with
-fixtures **off** and drives it, writes `acceptance-live.md` next to
-`acceptance.md`, and skips (not fails) the database specs when Postgres is down
-(`make swarm-db-up` first). It is opt-in because it is network/quota dependent;
-the strict gate stays deterministic.
+fixtures **off** and drives it, and writes `acceptance-live.md` next to
+`acceptance.md`. It is opt-in because it is network/quota dependent; the strict
+gate stays deterministic.
 
 ### Design from Figma
 

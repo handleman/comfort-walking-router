@@ -38,8 +38,6 @@ risk:
     1: [tests/, frontend/e2e/, e2e/]
     2: [app/, frontend/src/, frontend/lib/, contracts/]
     3: [swarm/, specs/, .github/, docker/, requirements, pyproject.toml, app/auth, auth, migrations, payments, secrets, infra]
-db:
-  script: harness/db.sh
 python:
   venv: .venv
 # Harness specs are not authored in this repo: 063 relocated that history to
@@ -49,7 +47,6 @@ harness_specs: []
 
 drivers:
   e2e: "./drivers/e2e.sh"
-  db: "harness/db.sh"
 
 # 057/041: Figma design lane. `hq design sync` writes designs/<key>/ for the
 # queue; `hq figma auth` is only needed when no FIGMA_TOKEN is present.

@@ -31,13 +31,6 @@ log "night-run: starting in $REPO (dry=${SWARM_NIGHT_DRY:-0})"
 # wrapper at 03:05 before the supervisor started — nothing ran all night. The
 # one-shot retirement now happens *after* the supervisor finishes, below.
 
-# The supervisor never starts the database; gates skip DB tests without
-# DATABASE_URL, but e2e and the acceptance pass want it. Best effort only.
-if command -v colima >/dev/null 2>&1; then
-    eval "$(./harness/db.sh up 2>/dev/null)" || log "night-run: db.sh up failed (continuing)"
-    [ -n "${DATABASE_URL:-}" ] && export DATABASE_URL
-fi
-
 # Only start Ollama when a configured role or fallback actually points at it
 # (the Go profile does not; a local/free profile does). Starting it anyway just
 # burns RAM for the night.

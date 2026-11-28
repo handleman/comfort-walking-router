@@ -1,30 +1,26 @@
 #!/usr/bin/env python3
-"""Opt-in live acceptance lane (Mapbox, Postgres, the Render deployment).
+"""Opt-in live acceptance lane (Mapbox and the Render deployment).
 
 The hermetic gate (`make swarm-accept`) runs the same build with
-`ROUTE_FIXTURES=1` and no database. A few ACs cannot be observed there:
+`ROUTE_FIXTURES=1`. A few ACs cannot be observed there:
 
 * 008 AC-1 — routes come from the real Mapbox provider;
-* 004 AC-3 — manual preference persists through the prefs endpoint (Postgres);
-* 005 AC-1 — save -> list -> recall -> delete (Postgres);
 * 035 AC-1/AC-2 — the public Render deployment serves the app and a route.
 
 Those specs declare a `live.toml` next to `acceptance.toml`. This script runs
 them against the real providers/deployment and writes `acceptance-live.md` per
-spec. It is never part of `--strict`: it is network- and database-dependent.
+spec. It is never part of `--strict`: it is network-dependent.
 
     make accept-live                 # everything that is currently possible
     make accept-live ARGS="--spec 008"
     make accept-live ARGS="--spec 035"
 
-The local lane needs `MAPBOX_TOKEN` (the app loads `.env` itself). DB specs are
-skipped, not failed, when `DATABASE_URL` is unset (`make swarm-db-up`).
+The local lane needs `MAPBOX_TOKEN` (the app loads `.env` itself).
 """
 
 from __future__ import annotations
 
 import argparse
-import os
 import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
@@ -113,7 +109,6 @@ def render_report(
     *,
     stamp: str,
     note: str = "",
-    database: bool = False,
 ) -> str:
     kind = str(target.get("kind", "local"))
     where = (
@@ -124,10 +119,7 @@ def render_report(
     lines = [
         f"# {spec} — Live acceptance",
         "",
-        (
-            f"Generated: {stamp} · Target: {where} · Database: "
-            f"{'used' if database else ('not needed' if not target.get('requires_db') else 'MISSING')}"
-        ),
+        f"Generated: {stamp} · Target: {where}",
         "",
     ]
     if note:
@@ -169,14 +161,11 @@ def main(argv: list[str] | None = None) -> int:
         print("accept-live: no live.toml matched")
         return 0
 
-    has_db = bool((os.environ.get("DATABASE_URL") or "").strip())
     local, remote, skipped = [], [], []
     for spec in specs:
         target = spec["target"]
         if target.get("kind") == "remote":
             remote.append(spec)
-        elif target.get("requires_db") and not has_db:
-            skipped.append(spec)
         else:
             local.append(spec)
 
@@ -205,13 +194,7 @@ def main(argv: list[str] | None = None) -> int:
         if not verdicts:
             print(f"accept-live: {name} — no results (skipped)")
             continue
-        text = render_report(
-            name,
-            spec["target"],
-            verdicts,
-            stamp=stamp,
-            database=has_db,
-        )
+        text = render_report(name, spec["target"], verdicts, stamp=stamp)
         written.append(write_report(name, text))
         bad = [ac for ac, entry in verdicts.items() if entry["verdict"] != "PASS"]
         failed += len(bad)
@@ -225,11 +208,10 @@ def main(argv: list[str] | None = None) -> int:
             spec["target"],
             {},
             stamp=stamp,
-            note="SKIPPED: requires DATABASE_URL (run `make swarm-db-up` first).",
-            database=False,
+            note="SKIPPED: the live target URL is not configured.",
         )
         written.append(write_report(name, text))
-        print(f"accept-live: {name} → SKIPPED (no DATABASE_URL)")
+        print(f"accept-live: {name} → SKIPPED (no target URL)")
 
     print(f"accept-live: reports → {', '.join(str(p) for p in written)}")
     print(f"accept-live: {failed} failed AC(s) · {run_dir}")

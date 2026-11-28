@@ -1,9 +1,9 @@
 # 043 Live Parity and Visual Honesty — Tasks
 
-- [ ] T1 (AC-1): Add `GET /capabilities` (`saved_routes`/`database` from
-  `DATABASE_URL`, no DB access) and hide the mobile Saved button, the save-route
-  control and the nav Saved-walks entry when it is false; add a pytest and an
-  e2e assertion. Keep the 503 API response and the configured-DB flow.
+- [~] T1 (AC-1): superseded by 045. `GET /capabilities` now reports
+  `saved_routes: true` + a separate `sync` flag; Saved is local-first and is
+  never hidden. The original hide-when-no-DB behaviour was removed with the
+  Postgres runtime.
 - [ ] T2 (AC-2): Add the missing builder CSS to `BottomDrawer.svelte` (52 px
   brand pill, destination/error slots, 041 tokens), verify the Edit row opens
   the styled PreferencesSheet, and add a computed-style/unit or e2e assertion

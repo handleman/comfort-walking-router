@@ -1,13 +1,12 @@
-# 043: the route/visual/spinner fixes are mostly e2e or live-only. The strict
-# pass checks the capability (Saved absent without a DB) and the e2e oracle;
-# the live lane checks the public deployment/route.
+# 043: the route/visual/spinner fixes are mostly e2e or live-only. AC-1 is
+# superseded by 045 (Saved is local-first); the e2e oracle covers it.
 
 [[check]]
 ac = "AC-1"
-kind = "absent"
+kind = "exists"
 selector = "[data-testid='saved-walks']"
 viewport = "desktop"
-note = "no DATABASE_URL in the strict stand: Saved walks is hidden"
+note = "superseded by 045: Saved is local-first and available without a database"
 
 [[covered_by]]
 ac = "AC-2"

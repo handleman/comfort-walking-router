@@ -9,7 +9,5 @@ services:
     envVars:
       - key: MAPBOX_TOKEN
         sync: false        # set in the Render dashboard; never committed
-      - key: DATABASE_URL
-        sync: false        # optional: a Neon free-tier connection string
       - key: OVERPASS_MIRROR_URL
         sync: false        # optional: mirror for the OSM corridor lookup

@@ -1,7 +1,8 @@
 # 043 Live Parity and Visual Honesty — Plan
 
 1. **Capability probe.** Add `GET /capabilities` returning
-   `{"saved_routes": bool(app_db.DATABASE_URL), "database": bool}`. It does not
+   `{"saved_routes": bool(app_db.DATABASE_URL), "database": bool}` (superseded
+   by 045: Saved is local-first). It does not
    touch the database. The frontend fetches it on mount; `savedRoutesAvailable`
    gates the drawer's Saved button, the save-route control and the nav entry.
    Keep the 503 API behaviour and the 005 flow when a DB exists.
