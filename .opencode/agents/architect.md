@@ -50,8 +50,8 @@ Ask each grilling round through the `question` tool. When you run as a subagent 
 ## Repo rules (from AGENTS.md)
 
 - Specs are the source of truth: `spec.md` → `plan.md` → `tasks.md`.
-- Route by target. Product behaviour (`app/`, `frontend/`) goes to `specs/product/NNN-name/`. Harness machinery (`src/swarm/`, the harness, its constraints) goes to `specs/harness/NNN-name/` and is never queued.
-- For harness work, follow the agreed order in `specs/harness/ROADMAP.md` and update its status boxes as decisions land.
+- Route by target. Product behaviour (`app/`, `frontend/`) goes to `specs/product/NNN-name/` here. Harness machinery is specced in the **factory repo** (`handleman-hq`), where `specs/harness/` *is* the live queue — never create `specs/harness/` in this repo; 063 removed it and the history now lives in `handleman-hq/specs/archive/`.
+- For harness work, the agreed order and its status boxes are in `handleman-hq/specs/harness/ROADMAP.md`; this repo keeps no roadmap.
 - Keep specs small and verifiable. One task maps to one AC.
 - Never invent commands or config — verify against manifests and scripts.
 - Prefer editing existing files; keep changes minimal.

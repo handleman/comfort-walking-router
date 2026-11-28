@@ -42,28 +42,10 @@ db:
   script: harness/db.sh
 python:
   venv: .venv
-harness_specs:
-  - 009-swarm-harness
-  - 012-dark-factory-harness
-  - 013-dark-factory-phase-2
-  - 015-dark-factory-economics
-  - 016-conflict-recovery
-  - 017-coder-selfcheck
-  - 018-operator-readable-runs
-  - 019-scenario-verifier
-  - 020-harness-efficiency
-  - 021-fix-loop
-  - 022-lean-loop
-  - 023-parallel-factory
-  - 024-earned-autonomy
-  - 025-durable-journal
-  - 026-run-guards
-  - 027-e2e-self-heal
-  - 030-operator-runbooks
-  - 031-dashboard-update
-  - 032-spec-kind
-  - 033-planner-coder-chain
-  - 034-spec-folders
+# Harness specs are not authored in this repo: 063 relocated that history to
+# handleman-hq/specs/archive/ and new harness work is specced upstream. The empty
+# list keeps `hq preflight`'s drift check honest.
+harness_specs: []
 
 drivers:
   e2e: "./drivers/e2e.sh"

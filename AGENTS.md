@@ -6,15 +6,18 @@ comfort from real OSM data, with a live GPS walk mode.
 Live: https://comfort-walking-router.onrender.com/
 
 The **harness** that builds it is the published
-[**handleman-hq**](https://github.com/handleman/handleman-hq) package (pinned
-`v0.8.2`), installed in `harness/.venv`. This repo no longer vendors the harness.
+[**handleman-hq**](https://github.com/handleman/handleman-hq) package, pinned in
+`harness/requirements.txt` and installed in `harness/.venv`; `make swarm-test`
+fails if the installed version drifts from that pin. This repo no longer vendors
+the harness.
 
 ## State (essentials)
 
 - **Specs are the source of truth:** `spec.md` → `plan.md` → `tasks.md` under
-  `specs/product/` (the queue runs them). `specs/harness/` is this repo's
-  historical harness record — it is **not** queued and new harness work belongs in
-  the factory repo. Templates in `.specify/templates/`.
+  `specs/product/` — the only queue this repo runs. Harness work (roles, guards,
+  verification) is specced and built in the **factory repo**; this repo has no
+  `specs/harness/` any more (063 relocated that history to
+  `handleman-hq/specs/archive/`). Templates in `.specify/templates/`.
 - **Drivers live in `drivers/`:** the target declares `drivers.{e2e,db}` in `swarm.yaml` as
   JSON-speaking commands (056); the packaged implementation is the fallback.
 - **The contract is `swarm.yaml`:** specs dir, scope, gates (+ affected gate map),
@@ -29,7 +32,8 @@ The **harness** that builds it is the published
   and `frontend/playwright-report/` dirs.
 - **Separate venvs:** `app/`+`tests/` → `.venv`, harness → `harness/.venv`,
   `frontend/` → npm. Don't mix them.
-- **Commands:** `hq` (the harness entry point) or `make swarm-*`. `make
+- **Commands:** `make swarm-*` is the entry surface; the harness CLI itself lives
+  at `harness/.venv/bin/hq` (it is not on `PATH`). `make
   swarm-health` proves the stand; `make swarm-accept` is the final greenlight.
 
 ## Spec-driven workflow (the rules)
@@ -105,5 +109,7 @@ The **harness** that builds it is the published
   cached design lane for the queue (factory spec 057).
 - **Runbooks:** [docs/runbooks/](docs/runbooks/) — local-postgres, e2e-suite,
   verification, deploy, overnight-runs.
-- **This repo's harness history:** [specs/harness/ROADMAP.md](specs/harness/ROADMAP.md)
-  — the record of how the factory was built (the work itself now lives upstream).
+- **Harness history:** the factory's
+  [ROADMAP](https://github.com/handleman/handleman-hq/blob/main/specs/harness/ROADMAP.md)
+  and [`specs/archive/`](https://github.com/handleman/handleman-hq/tree/main/specs/archive)
+  — how 009–054 were built (063 relocated that record out of this repo).

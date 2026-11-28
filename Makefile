@@ -121,8 +121,11 @@ swarm-bench-live: ## Live replay of one case in a throwaway worktree: make swarm
 	@test -n "$(CASE)" || { echo "CASE=<corpus id> is required (see: make swarm-bench ARGS=--list)"; exit 2; }
 	$(DB_ENV) harness/.venv/bin/python -m swarm.drivers.bench --live $(CASE)
 
-swarm-test: ## Harness install check (version + preflight; the factory owns its unit tests)
-	harness/.venv/bin/hq --version
+swarm-test: ## Harness install check (pin + version + preflight; the factory owns its unit tests)
+	@installed=$$(harness/.venv/bin/python -c "import importlib.metadata as m; print(m.version('handleman-hq'))"); \
+		pinned=$$(sed -n 's/^handleman-hq==//p' harness/requirements.txt); \
+		if [ "$$installed" != "$$pinned" ]; then echo "harness drift: installed $$installed != pinned $$pinned"; exit 1; fi; \
+		echo "handleman-hq $$installed matches pin $$pinned"
 	harness/.venv/bin/python -m swarm.preflight
 
 e2e: ## Browser e2e suite (fixture backend + vite preview + playwright test)
