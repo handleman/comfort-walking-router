@@ -73,6 +73,7 @@
   } from './lib/map/comfortBands'
   import type { ComfortBandRun, ComfortProfileSegment } from './lib/map/comfortBands'
   import {
+    adoptSyncCode,
     deleteRoute,
     ensureToken,
     getPrefs,
@@ -80,9 +81,11 @@
     listRoutes,
     recallRoute,
     saveRouteWithResult,
+    syncSavedRoutes,
     updatePrefs,
   } from './lib/savedRoutes'
   import type { Prefs, SavedRoute } from './lib/savedRoutes'
+  import { getLastSyncAt, syncEnabled } from './lib/savedStore'
 
   function formatArrivalTime(durationS: number): string {
     const arrival = new Date(Date.now() + durationS * 1000)
@@ -143,6 +146,22 @@
   // T2: visible notice when the quota evicted the oldest synced walks.
   let savedNotice = ''
   let savedNoticeTimer: ReturnType<typeof setTimeout> | null = null
+
+  // 045 T8 (AC-4): local work is rendered immediately; background sync has its
+  // own queue, debounce and retry lifecycle so an offline mutation is never lost.
+  type SavedSyncStatus = 'local' | 'syncing' | 'synced' | 'offline' | 'disabled'
+  let savedSyncStatus: SavedSyncStatus = syncEnabled() ? 'local' : 'disabled'
+  let savedLastSyncAt = getLastSyncAt()
+  let savedSyncCode = ensureToken()
+  let enteredSyncCode = ''
+  let syncCodeBusy = false
+  let syncTimer: ReturnType<typeof setTimeout> | null = null
+  let retryTimer: ReturnType<typeof setTimeout> | null = null
+  let syncRunning = false
+  let syncQueued = false
+  let syncDirty = false
+  let retryDelay = 1_000
+
   function announceSavedNotice(message: string) {
     savedNotice = message
     if (savedNoticeTimer) clearTimeout(savedNoticeTimer)
@@ -151,6 +170,91 @@
       savedNoticeTimer = null
     }, 8000)
   }
+
+  function scheduleSavedSync(delay = 350) {
+    if (!syncEnabled()) {
+      savedSyncStatus = 'disabled'
+      return
+    }
+    syncDirty = true
+    if (syncTimer) clearTimeout(syncTimer)
+    syncTimer = setTimeout(() => {
+      syncTimer = null
+      void runSavedSync()
+    }, delay)
+  }
+
+  async function runSavedSync() {
+    if (!syncEnabled()) {
+      savedSyncStatus = 'disabled'
+      return
+    }
+    if (syncRunning) {
+      syncQueued = true
+      return
+    }
+    if (retryTimer) {
+      clearTimeout(retryTimer)
+      retryTimer = null
+    }
+    syncRunning = true
+    savedSyncStatus = 'syncing'
+    try {
+      await syncSavedRoutes()
+      savedLastSyncAt = getLastSyncAt()
+      savedSyncCode = ensureToken()
+      savedSyncStatus = 'synced'
+      syncDirty = false
+      retryDelay = 1_000
+    } catch {
+      // Local routes and pending deletes stay intact while a retry is queued.
+      savedSyncStatus = 'offline'
+      retryTimer = setTimeout(() => {
+        retryTimer = null
+        void runSavedSync()
+      }, retryDelay)
+      retryDelay = Math.min(retryDelay * 2, 30_000)
+    } finally {
+      syncRunning = false
+      if (syncQueued) {
+        syncQueued = false
+        scheduleSavedSync()
+      }
+    }
+  }
+
+  async function adoptEnteredSyncCode() {
+    const code = enteredSyncCode.trim()
+    if (!code) {
+      savedError = 'Enter a sync code.'
+      return
+    }
+    syncCodeBusy = true
+    savedError = ''
+    try {
+      await adoptSyncCode(code)
+      savedSyncCode = code
+      enteredSyncCode = ''
+      savedLastSyncAt = getLastSyncAt()
+      savedSyncStatus = 'synced'
+      await loadSaved()
+    } catch (err) {
+      savedSyncStatus = syncEnabled() ? 'offline' : 'disabled'
+      savedError = err instanceof Error ? err.message : String(err)
+    } finally {
+      syncCodeBusy = false
+    }
+  }
+
+  async function copySyncCode() {
+    try {
+      await navigator.clipboard.writeText(savedSyncCode)
+      announceSavedNotice('Sync code copied.')
+    } catch {
+      savedError = 'Copy was unavailable. Select the sync code and copy it manually.'
+    }
+  }
+
   let prefsError = ''
   let locateError = ''
   interface GeocodeContext {
@@ -401,6 +505,7 @@
       if (ok) {
         void loadSaved()
         void loadPrefs()
+        scheduleSavedSync(0)
       } else {
         showSavedWalks = false
       }
@@ -423,6 +528,9 @@
     })
     return () => {
       desktopQuery.removeEventListener('change', syncViewport)
+      if (syncTimer) clearTimeout(syncTimer)
+      if (retryTimer) clearTimeout(retryTimer)
+      if (savedNoticeTimer) clearTimeout(savedNoticeTimer)
       unsubscribeWalkMode()
       map?.stopLocate()
       resizeObserver.disconnect()
@@ -823,6 +931,7 @@
         saved,
         ...savedRoutes.filter((r) => r.id !== saved.id && !evictedIds.has(r.id)),
       ]
+      scheduleSavedSync()
       if (evicted.length > 0) {
         announceSavedNotice(
           `Storage limit reached: removed ${evicted.length} older synced ` +
@@ -838,6 +947,7 @@
     savedError = ''
     try {
       const saved = await recallRoute(id)
+      scheduleSavedSync()
       const snap = saved.snapshot
       route = {
         id: saved.id,
@@ -869,6 +979,7 @@
     try {
       await deleteRoute(id)
       savedRoutes = savedRoutes.filter((r) => r.id !== id)
+      scheduleSavedSync()
     } catch (err) {
       savedError = err instanceof Error ? err.message : String(err)
     }
@@ -904,6 +1015,7 @@
     prefsError = ''
     try {
       prefs = await updatePrefs(prefs)
+      scheduleSavedSync()
     } catch (err) {
       prefsError = err instanceof Error ? err.message : String(err)
     }
@@ -932,6 +1044,7 @@
     prefs = { ...prefs, default_preference: shade, avoid_traffic: avoidTraffic }
     try {
       prefs = await updatePrefs(prefs)
+      scheduleSavedSync()
     } catch (err) {
       prefsError = err instanceof Error ? err.message : String(err)
     }
@@ -1442,6 +1555,31 @@
         {#if savedNotice}
           <p class="saved-notice" role="status" data-testid="saved-quota-notice">{savedNotice}</p>
         {/if}
+        <div class="saved-sync-status" data-testid="saved-sync-status" role="status">
+          <span>
+            {#if savedSyncStatus === 'disabled'}
+              Saved locally · sync off
+            {:else if savedSyncStatus === 'synced'}
+              Synced
+            {:else if savedSyncStatus === 'offline'}
+              Offline — will retry
+            {:else if savedSyncStatus === 'syncing'}
+              Syncing…
+            {:else}
+              Saved locally
+            {/if}
+          </span>
+          {#if savedLastSyncAt}
+            <time datetime={savedLastSyncAt}
+              >Last sync {new Date(savedLastSyncAt).toLocaleString()}</time
+            >
+          {/if}
+          {#if savedSyncStatus === 'offline'}
+            <button type="button" data-testid="retry-sync" on:click={() => void runSavedSync()}>
+              Retry
+            </button>
+          {/if}
+        </div>
         {#if savedRoutes.length === 0}
           <p class="empty">No saved walks yet.</p>
         {:else}
@@ -1463,6 +1601,46 @@
             {/each}
           </ul>
         {/if}
+        <details class="sync-code">
+          <summary>Sync code</summary>
+          <p class="sync-code-help">Use this code to sync your saved walks in another browser.</p>
+          <div class="sync-code-current">
+            <input
+              aria-label="Your sync code"
+              data-testid="sync-code"
+              readonly
+              value={savedSyncCode}
+              on:focus={(event) => event.currentTarget.select()}
+            />
+            <button type="button" data-testid="copy-sync-code" on:click={() => void copySyncCode()}>
+              Copy
+            </button>
+          </div>
+          <p class="sync-code-warning" role="note">
+            Anyone with this code can read, change and delete your anonymous saved walks. Keep it
+            private.
+          </p>
+          <form on:submit|preventDefault={() => void adoptEnteredSyncCode()}>
+            <label for="adopt-sync-code">Use another sync code</label>
+            <div class="sync-code-current">
+              <input
+                id="adopt-sync-code"
+                data-testid="adopt-sync-code"
+                autocomplete="off"
+                placeholder="Paste a sync code"
+                bind:value={enteredSyncCode}
+                disabled={!syncEnabled() || syncCodeBusy}
+              />
+              <button
+                type="submit"
+                data-testid="use-sync-code"
+                disabled={!syncEnabled() || syncCodeBusy || !enteredSyncCode.trim()}
+              >
+                {syncCodeBusy ? 'Syncing…' : 'Use code'}
+              </button>
+            </div>
+          </form>
+        </details>
       </section>
     </div>
   {/if}
@@ -2334,6 +2512,91 @@
     color: #23431f;
     font-size: 13px;
     line-height: 1.4;
+  }
+
+  .saved-sync-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin: 0 0 14px;
+    color: var(--cwr-muted);
+    font-size: 12px;
+  }
+
+  .saved-sync-status time {
+    font-size: 11px;
+  }
+
+  .saved-sync-status button {
+    margin-left: auto;
+    padding: 4px 9px;
+    border: 1px solid var(--cwr-line-strong);
+    border-radius: 8px;
+    background: var(--cwr-surface);
+    color: var(--cwr-ink);
+    cursor: pointer;
+  }
+
+  .sync-code {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--cwr-line);
+    color: var(--cwr-muted);
+    font-size: 12px;
+  }
+
+  .sync-code summary {
+    color: var(--cwr-ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .sync-code-help {
+    margin: 10px 0 8px;
+    line-height: 1.45;
+  }
+
+  .sync-code-current {
+    display: flex;
+    gap: 6px;
+  }
+
+  .sync-code-current input {
+    min-width: 0;
+    flex: 1;
+    padding: 8px;
+    border: 1px solid var(--cwr-line-strong);
+    border-radius: 8px;
+    background: var(--cwr-surface);
+    color: var(--cwr-ink);
+    font: inherit;
+  }
+
+  .sync-code-current button {
+    padding: 8px 11px;
+    border: none;
+    border-radius: 8px;
+    background: var(--cwr-brand, #17765c);
+    color: white;
+    cursor: pointer;
+  }
+
+  .sync-code-current button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  .sync-code-warning {
+    margin: 8px 0 14px;
+    color: #855b16;
+    line-height: 1.45;
+  }
+
+  .sync-code form label {
+    display: block;
+    margin-bottom: 6px;
   }
 
   .dialog-scrim {

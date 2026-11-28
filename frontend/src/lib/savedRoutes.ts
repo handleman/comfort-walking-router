@@ -229,3 +229,17 @@ export async function syncSavedRoutes(): Promise<SyncResult> {
   setLastSyncAt(new Date().toISOString())
   return { synced: true, revision: canonical.revision }
 }
+
+/** Adopt another anonymous holder without discarding unsynced local work. */
+export async function adoptSyncCode(code: string): Promise<SyncResult> {
+  const token = code.trim()
+  if (!token) throw new Error('Enter a sync code.')
+  try {
+    localStorage.setItem(TOKEN_KEY, token)
+  } catch {
+    throw new Error('This browser could not save the sync code.')
+  }
+  // Local routes and deletes survive the holder change. The normal snapshot
+  // pull/merge/push then publishes unsynced routes to the adopted holder.
+  return syncSavedRoutes()
+}
