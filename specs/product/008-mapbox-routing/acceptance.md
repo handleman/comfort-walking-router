@@ -1,6 +1,6 @@
 # 008-mapbox-routing — Acceptance
 
-Generated: 2026-11-28T14:15:40Z · Verdict: **UNVERIFIED** (0 failed · 0 passed · 0 unverified · 4 n/a · 0 e2e)
+Generated: 2026-11-28T19:50:25Z · Verdict: **UNVERIFIED** (0 failed · 0 passed · 0 unverified · 4 n/a · 0 e2e)
 
 | AC | Verdict | Source | Evidence |
 | --- | --- | --- | --- |
