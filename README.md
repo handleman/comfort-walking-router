@@ -3,7 +3,7 @@
 Greenfield learning repo. Two goals, one product:
 
 1. **Spec-driven development** — spec → plan → tasks → implement, small verifiable slices.
-2. **Swarming agents / agentic autonomous loops** — the published [**handleman-hq**](https://github.com/handleman/handleman-hq) harness (CrewAI, provider-agnostic, local Ollama supported) implements the specs task-by-task. This repo consumes the package; it no longer vendors it.
+2. **Swarming agents / agentic autonomous loops** — the GitHub-tagged [**handleman-hq**](https://github.com/handleman/handleman-hq) harness (CrewAI, provider-agnostic, local Ollama supported) implements the specs task-by-task. This repo consumes the package; it no longer vendors it.
 
 Product under both loops: comfort-first walking router ("Google Maps for walks") — start/end → comfort-scored route + why-explanation (shade + sun + quiet from OSM).
 
@@ -13,7 +13,7 @@ Product under both loops: comfort-first walking router ("Google Maps for walks")
 - Order of work: `docs/roadmap.md`
 - Rules: `.specify/memory/constitution.md`, `AGENTS.md`
 - Decisions: `docs/architecture/` (ADRs 001–013)
-- Harness: [`handleman-hq`](https://github.com/handleman/handleman-hq) — installed in `harness/.venv`, configured by `swarm.yaml`
+- Harness: [`handleman-hq`](https://github.com/handleman/handleman-hq) — installed in `harness/.venv` from the GitHub tag (not PyPI), configured by `swarm.yaml`
 
 ## Specs
 | Spec | State | What |
@@ -74,7 +74,7 @@ Single app test:
 
 Last verified 2026-11-16: **214 app tests + 724 harness tests** pass, ruff/mypy clean, Vite build OK, `make e2e` **12 passed** (fixture backend + `vite preview`).
 
-The app venv (`.venv`) and the harness venv (`harness/.venv`) are separate; do not mix them. The harness is a dependency (`handleman-hq`), not a second copy of the source.
+The app venv (`.venv`) and the harness venv (`harness/.venv`) are separate; do not mix them. The harness is a dependency (`handleman-hq`, installed from the GitHub tag or a local wheel — there is no PyPI release), not a second copy of the source.
 
 ## Verification
 
@@ -204,4 +204,4 @@ loop with `budget_exhausted`. The container sandbox lives in the factory image
 
 ## Status
 - App: MVP flow runs end-to-end (`POST /route` → geocode → OSRM → SQLite cache → Leaflet route + explanation). Comfort score is neutral until `001-T3` + T7–T10 wire Overpass/scoring; the UI states that explicitly.
-- Harness: the published [handleman-hq](https://github.com/handleman/handleman-hq) package (pinned `v0.6.9`) in `harness/.venv`, configured by `swarm.yaml` (including `runs_dir: harness/runs`); this repo keeps the queue, specs and run traces. See `changelog.md`.
+- Harness: the GitHub-tagged [handleman-hq](https://github.com/handleman/handleman-hq) package (pinned `v0.9.0`, installed from the tag or a local wheel) in `harness/.venv`, configured by `swarm.yaml` (including `runs_dir: harness/runs`); this repo keeps the queue, specs and run traces. See `changelog.md`.

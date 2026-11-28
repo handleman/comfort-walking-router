@@ -118,7 +118,7 @@ swarm-bench-live: ## Live replay of one case in a throwaway worktree: make swarm
 
 swarm-test: ## Harness install check (pin + version + preflight; the factory owns its unit tests)
 	@installed=$$(harness/.venv/bin/python -c "import importlib.metadata as m; print(m.version('handleman-hq'))"); \
-		pinned=$$(sed -n 's/^handleman-hq==//p' harness/requirements.txt); \
+		pinned=$$(sed -n -e 's/^handleman-hq==//p' -e 's/.*@v\([0-9][0-9.]*\)$$/\1/p' harness/requirements.txt); \
 		if [ "$$installed" != "$$pinned" ]; then echo "harness drift: installed $$installed != pinned $$pinned"; exit 1; fi; \
 		echo "handleman-hq $$installed matches pin $$pinned"
 	harness/.venv/bin/python -m swarm.preflight

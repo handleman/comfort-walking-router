@@ -1,5 +1,6 @@
 # The harness this app runs, declared as data rather than prose (063 AC-6).
-# `make swarm-test` fails if the installed version drifts from this line.
+# Installed from the GitHub tag below — there is no PyPI release. `make
+# swarm-test` compares the installed version against this tag.
 # Bump deliberately: read the factory changelog, then re-run `make swarm-health`
 # and `make swarm-accept` before pushing.
-handleman-hq==0.9.0
+handleman-hq @ git+https://github.com/handleman/handleman-hq@v0.9.0

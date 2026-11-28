@@ -5,9 +5,9 @@ guide** lives in `app/` and `frontend/` — a walking app that scores routes by
 comfort from real OSM data, with a live GPS walk mode.
 Live: https://comfort-walking-router.onrender.com/
 
-The **harness** that builds it is the published
+The **harness** that builds it is the GitHub-tagged
 [**handleman-hq**](https://github.com/handleman/handleman-hq) package, pinned in
-`harness/requirements.txt` and installed in `harness/.venv`; `make swarm-test`
+`harness/requirements.txt` (the GitHub tag) and installed in `harness/.venv`; `make swarm-test`
 fails if the installed version drifts from that pin. This repo no longer vendors
 the harness.
 
