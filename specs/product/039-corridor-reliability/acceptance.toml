@@ -15,3 +15,11 @@ selector = "section.route-summary"
 expect = "Comfort data: OSM corridor"
 viewport = "desktop"
 note = "The summary names the corridor data it used"
+
+[[not_applicable]]
+ac = "AC-2"
+note = "server log behaviour: tests/test_overpass_retry.py asserts the failure line"
+
+[[not_applicable]]
+ac = "AC-3"
+note = "unit-tested: tests/test_overpass_retry.py covers the mirror retry and timeout paths"
