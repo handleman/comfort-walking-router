@@ -42,8 +42,10 @@
    merges local unsynced routes, and pushes. No accounts.
 7. **Remove Postgres.** Delete `app/db.py`, `app/migrations`, the Postgres
    repositories (replace with `saved_store`), `DATABASE_URL` from render/env
-   docs, `db.sh`/Makefile DB targets and `live.toml` DB checks; rewrite 005’s
-   acceptance/tests/e2e to local + JSON. Keep the unrelated route cache as-is.
+   docs, the `db:` and `drivers.db:` entries in `swarm.yaml`, `harness/db.sh`
+   and its `DB_ENV` Makefile uses, the `swarm-db-*` targets and the `live.toml`
+   DB checks; rewrite 005’s acceptance/tests/e2e to local + JSON. Keep the
+   unrelated route cache as-is.
 8. **Tests.**
    - Vitest: local CRUD/prefs, migration, quota evict/refuse, TTL, delete-stale,
      version merge, sync-code adoption.

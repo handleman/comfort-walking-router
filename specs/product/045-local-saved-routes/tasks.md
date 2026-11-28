@@ -44,8 +44,10 @@
 - [ ] T5 (AC-5): **Remove Postgres and rewrite 005.** Delete `app/db.py`,
   `app/migrations`, the psycopg/Alembic dependencies and the DB repositories
   (replace with `saved_store`); remove `DATABASE_URL` from `render.yaml`,
-  `.env.example`, docs and the Makefile; remove `db.sh` and `swarm-db-*`
-  targets; remove the DB live checks from 004/005 `live.toml` and the DB gate.
+  `.env.example`, docs and the Makefile; remove the `db:` and `drivers.db:`
+  entries from `swarm.yaml`, delete `harness/db.sh` and its `DB_ENV` Makefile
+  uses, and remove the `swarm-db-*` targets; remove the DB live checks from
+  004/005 `live.toml` and the DB gate.
   Rewrite `specs/product/005-saved-routes` to the local/JSON sync contract and
   its acceptance/tests/e2e so nothing skips for a missing DB. `/capabilities`
   must not hide Saved because a database is absent. No test or run may require
