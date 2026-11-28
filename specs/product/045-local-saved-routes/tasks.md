@@ -58,3 +58,12 @@
   round-trip (save → snapshot → restore → delete) on the deployed app. Confirm
   no Postgres process is needed, the 90-day/300-route policies are documented,
   and no operator-written feature code was added (the queue owns this spec).
+
+- [ ] T7 (AC-1): **Wire T1 into the app.** Replace the API calls in
+  `App.svelte` for list/save/recall/delete and prefs with `savedStore`
+  (`listLocalRoutes`, `saveLocalRoute`, `recallLocalRoute`, `deleteLocalRoute`,
+  `getLocalPrefs`, `updateLocalPrefs`), make Saved always available locally
+  (no `/capabilities` or 503 gating for visibility), and add
+  `frontend/src/lib/savedStore.test.ts` covering save/list/recall/delete,
+  prefs, migration of the legacy token/keys, and a reload. T1's module alone
+  is not AC-1; this task closes the wiring and tests.
