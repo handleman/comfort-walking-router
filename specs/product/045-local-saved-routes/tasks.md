@@ -18,7 +18,7 @@
   eviction, refusal, TTL-from-last-access and recall-refresh with Vitest and a
   mobile e2e. Do not evict unsynced routes.
 
-- [ ] T3 (AC-3): **JSON file store + snapshot API.** Add
+- [x] T3 (AC-3): **JSON file store + snapshot API.** Add
   `app/saved_store.py`: `SAVED_ROUTES_FILE` (default `data/saved_routes.json`,
   gitignored), atomic temp-file + `os.replace`, `fcntl` lock, holder =
   SHA-256 bearer hash, routes/prefs/revision, version-max LWW with
