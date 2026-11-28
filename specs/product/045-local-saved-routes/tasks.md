@@ -10,7 +10,7 @@
   snapshot shape (`{request,response}`) and the 041 visual language stay
   unchanged.
 
-- [ ] T2 (AC-2): **Quota and TTL.** Enforce 300 routes / ~4 MB in the local
+- [x] T2 (AC-2): **Quota and TTL.** Enforce 300 routes / ~4 MB in the local
   store: estimate before writing, evict the oldest `synced` routes with a
   visible toast, and refuse a new save when every route is unsynced. On load,
   silently sweep routes older than 90 days since `last_accessed_at` (recall
