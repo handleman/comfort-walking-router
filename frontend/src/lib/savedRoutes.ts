@@ -1,7 +1,18 @@
-// Saved routes client (spec 005-saved-routes, task T8)
-// Types + token helpers + fetch wrappers for the saved-routes API.
+// Saved routes client (spec 005-saved-routes, task T8; spec 045-local-saved-routes, task T7)
+// Types + token helpers + the app-facing saved-routes entry points. The entry
+// points are backed by the localStorage store in savedStore.ts (spec 045 T1):
+// routes and preferences save, list, recall and delete entirely in
+// localStorage, with no backend required.
 
 import type { ComfortProfileSegment } from './map/comfortBands'
+import {
+  deleteLocalRoute,
+  getLocalPrefs,
+  listLocalRoutes,
+  recallLocalRoute,
+  saveLocalRoute,
+  updateLocalPrefs,
+} from './savedStore'
 
 /** A saved route as returned by the API. */
 export interface SavedRoute {
@@ -107,104 +118,50 @@ export function ensureToken(): string {
   return token
 }
 
-function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return { 'Content-Type': 'application/json', Authorization: `Bearer ${ensureToken()}`, ...extra }
-}
-
-async function handle<T>(res: Response): Promise<T> {
-  if (!res.ok) throw new Error(`saved-routes API error ${res.status}`)
-  return (await res.json()) as T
-}
-
-// 503 = the saved-routes feature is off (no DATABASE_URL). Treat it as "nothing
-// saved yet", not an error, so a free deployment without a database is clean.
-const SERVICE_UNAVAILABLE = 503
-
-const NO_DB_PREFS: Prefs = {
-  default_preference: '',
-  shade: 0,
-  quiet: 0,
-  greenery: 0,
-  prefer_lit: false,
-  avoid_traffic: false,
-}
-
-/** Feature flags from `GET /capabilities` (043 T1). */
-export interface Capabilities {
-  saved_routes: boolean
-  database: boolean
-}
-
 /**
- * Whether the saved-routes feature is on. Cached after the first
- * `/capabilities` probe so the UI hides Saved without a per-render fetch.
+ * Whether the saved-routes feature is on. With the local store (spec 045) the
+ * feature is always on: routes and preferences live entirely in localStorage,
+ * so there is no backend capability to probe. Kept async so existing callers
+ * (`await isSavedAvailable()`) are unchanged.
  */
-let savedAvailable: boolean | null = null
-
-/** GET /capabilities; true when the saved-routes feature is available. */
 export async function isSavedAvailable(): Promise<boolean> {
-  if (savedAvailable !== null) return savedAvailable
-  try {
-    const res = await fetch('/capabilities')
-    const caps = (await res.json()) as Partial<Capabilities>
-    savedAvailable = caps.saved_routes === true
-  } catch {
-    savedAvailable = false
-  }
-  return savedAvailable
+  return true
 }
 
-/** Test hook: reset the cached capability probe. */
+/** Test hook: reset the cached capability probe (no-op for the local store). */
 export function resetSavedAvailable(): void {
-  savedAvailable = null
+  /* local store is always available; nothing to reset */
 }
 
-/** POST a new saved route. */
+/** Save a new route to the local store. */
 export async function saveRoute(name: string, snapshot: RouteSnapshot): Promise<SavedRoute> {
-  const res = await fetch('/saved-routes', {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify({ request: { name }, response: snapshot }),
-  })
-  return toSavedRoute(await handle<SavedRouteRow>(res))
+  return saveLocalRoute(name, snapshot)
 }
 
-/** GET all saved routes for this token. */
+/** List all locally saved routes, newest first. */
 export async function listRoutes(): Promise<SavedRoute[]> {
-  const res = await fetch('/saved-routes', { headers: authHeaders() })
-  if (res.status === SERVICE_UNAVAILABLE) return []
-  const rows = await handle<SavedRouteRow[]>(res)
-  return rows.map(toSavedRoute)
+  return listLocalRoutes()
 }
 
-/** GET a single saved route by id. */
+/** Recall a single locally saved route by id; throws when absent. */
 export async function recallRoute(id: string): Promise<SavedRoute> {
-  const res = await fetch(`/saved-routes/${encodeURIComponent(id)}`, { headers: authHeaders() })
-  return toSavedRoute(await handle<SavedRouteRow>(res))
+  const route = recallLocalRoute(id)
+  if (!route) throw new Error(`saved route not found: ${id}`)
+  return route
 }
 
-/** DELETE a saved route by id. */
+/** Delete a locally saved route by id. */
 export async function deleteRoute(id: string): Promise<void> {
-  const res = await fetch(`/saved-routes/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-    headers: authHeaders(),
-  })
-  if (!res.ok) throw new Error(`saved-routes API error ${res.status}`)
+  deleteLocalRoute(id)
 }
 
-/** GET the user's preferences. */
+/** Read the locally stored preferences. */
 export async function getPrefs(): Promise<Prefs> {
-  const res = await fetch('/saved-routes/prefs', { headers: authHeaders() })
-  if (res.status === SERVICE_UNAVAILABLE) return NO_DB_PREFS
-  return handle<Prefs>(res)
+  return getLocalPrefs()
 }
 
-/** PUT updated preferences. */
+/** Merge updated preferences into the local store and return the result. */
 export async function updatePrefs(prefs: Prefs): Promise<Prefs> {
-  const res = await fetch('/saved-routes/prefs', {
-    method: 'PUT',
-    headers: authHeaders(),
-    body: JSON.stringify(prefs),
-  })
-  return handle<Prefs>(res)
+  updateLocalPrefs(prefs)
+  return getLocalPrefs()
 }

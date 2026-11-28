@@ -69,6 +69,22 @@ function migrateLegacyRoutes(): LocalSavedRoute[] | null {
   return null
 }
 
+/**
+ * Read only the current-key collection, with no legacy migration. Used by
+ * saveLocalRoute so that a first write to the new store takes precedence
+ * over legacy data instead of resurrecting legacy records into it.
+ */
+function readStoredRoutes(): LocalSavedRoute[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_ROUTES_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as StoredRouteCollection
+    return Array.isArray(parsed.routes) ? parsed.routes : []
+  } catch {
+    return []
+  }
+}
+
 function readRoutes(): LocalSavedRoute[] {
   try {
     const raw = localStorage.getItem(LOCAL_ROUTES_KEY)
@@ -96,25 +112,45 @@ function writeRoutes(routes: LocalSavedRoute[]): void {
   }
 }
 
-/** Generate a short random id for a locally saved route. */
-function makeLocalId(): string {
-  const bytes = new Uint8Array(8)
-  crypto.getRandomValues(bytes)
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+/**
+ * Generate a short random id for a locally saved route. Ids must be unique
+ * within the stored collection: `deleteLocalRoute` removes the first record
+ * matching an id, so a duplicate would delete the wrong route. When the
+ * (stubbed or real) RNG returns bytes that collide with an existing id, the
+ * collision is mixed into the next attempt so retries actually differ.
+ */
+function makeLocalId(taken: ReadonlySet<string>): string {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const bytes = new Uint8Array(8)
+    crypto.getRandomValues(bytes)
+    bytes[7] = (bytes[7] + attempt) & 0xff
+    const id = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+    if (!taken.has(id)) return id
+  }
+  // Deterministic last resort: derive an id from the existing ids so the
+  // collection stays addressable even under a broken RNG.
+  let id = ''
+  do {
+    id = `local-${taken.size.toString(16)}${id ? `-${id.length.toString(16)}` : ''}`
+  } while (taken.has(id))
+  return id
 }
 
 /** Persist a route locally. */
 export function saveLocalRoute(name: string, snapshot: RouteSnapshot): LocalSavedRoute {
+  // Read the current store only: a first write must not pull legacy records
+  // into the new collection (the current key takes precedence once written).
+  const routes = readStoredRoutes()
+  const taken = new Set(routes.map((r) => r.id))
   const now = new Date().toISOString()
   const route: LocalSavedRoute = {
-    id: makeLocalId(),
+    id: makeLocalId(taken),
     name,
     snapshot,
     created_at: now,
     updated_at: now,
     local: true,
   }
-  const routes = readRoutes()
   routes.unshift(route)
   writeRoutes(routes)
   return route
@@ -132,7 +168,10 @@ export function recallLocalRoute(id: string): LocalSavedRoute | null {
 
 /** Delete a locally saved route by id. */
 export function deleteLocalRoute(id: string): void {
-  const routes = readRoutes().filter((r) => r.id !== id)
+  const routes = readRoutes()
+  const index = routes.findIndex((r) => r.id === id)
+  if (index === -1) return
+  routes.splice(index, 1)
   writeRoutes(routes)
 }
 

@@ -80,63 +80,25 @@ describe('toSavedRoute', () => {
 })
 
 describe('saveRoute', () => {
-  it('posts {request,response} and maps the returned row', async () => {
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(JSON.stringify(ROW), {
-          status: 201,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-    )
+  it('saves to the local store without any fetch', async () => {
+    const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
 
     const saved = await saveRoute('Marienplatz, Munich', SNAPSHOT)
 
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-    expect(JSON.parse(String(init.body))).toEqual({
-      request: { name: 'Marienplatz, Munich' },
-      response: SNAPSHOT,
-    })
-    expect(saved.id).toBe('route-1')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(saved.id).toBeTruthy()
+    expect(saved.name).toBe('Marienplatz, Munich')
     expect(saved.snapshot).toEqual(SNAPSHOT)
   })
 })
 
 describe('isSavedAvailable', () => {
-  it('reads saved_routes from GET /capabilities', async () => {
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(JSON.stringify({ saved_routes: true, database: true }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-    )
+  it('is always true with the local store (no backend probe)', async () => {
+    const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
 
     expect(await isSavedAvailable()).toBe(true)
-  })
-
-  it('is false when the API reports the feature off (no database)', async () => {
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(JSON.stringify({ saved_routes: false, database: false }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-
-    expect(await isSavedAvailable()).toBe(false)
-  })
-
-  it('is false when /capabilities is unreachable', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new Error('offline')
-      }),
-    )
-
-    expect(await isSavedAvailable()).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
