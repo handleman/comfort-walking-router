@@ -67,7 +67,7 @@
   prefs, migration of the legacy token/keys, and a reload. T1's module alone
   is not AC-1; this task closes the wiring and tests.
 
-- [ ] T8 (AC-4): **Sync status and code UI.** Add the Saved-dialog status
+- [x] T8 (AC-4): **Sync status and code UI.** Add the Saved-dialog status
   (“Saved locally / Synced / Offline — will retry”, last sync, Retry) driven by
   the T4 engine, and the **Sync code** section: show/copy the token with a
   warning; entering a code adopts that holder, pulls, merges local unsynced
