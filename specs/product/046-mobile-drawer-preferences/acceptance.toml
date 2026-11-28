@@ -1,0 +1,22 @@
+# 046: the drawer states and the extra-time flow are browser scenarios; the
+# visual gate lives in design.toml and the backend behaviour in pytest.
+
+[[covered_by]]
+ac = "AC-1"
+test = "frontend/e2e/preferences.spec.ts"
+
+[[covered_by]]
+ac = "AC-2"
+test = "frontend/e2e/preferences.spec.ts"
+
+[[covered_by]]
+ac = "AC-3"
+test = "frontend/e2e/preferences.spec.ts"
+
+[[not_applicable]]
+ac = "AC-4"
+note = "two 90% [[visual]] regions in design.toml compare the 390x844 drawer states; reduced motion is an e2e assertion"
+
+[[not_applicable]]
+ac = "AC-5"
+note = "pytest/ruff/mypy + frontend check/lint/unit/e2e + strict acceptance are the gates"

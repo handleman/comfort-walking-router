@@ -69,8 +69,8 @@ and every deviation are in [`design-spec.md`](design-spec.md).
   legend and attribution; the sidebar edge handle still works.
 - [ ] AC-3: **Mobile frames.** At 390×844 the app renders the floating endpoint
   card, the weather chip, the bottom results sheet ("Your kind of walk") and
-  the 604 px "Walk your way" comfort sheet, with no horizontal overflow and the
-  map visible above the sheet.
+  the 604 px "Walk your way" comfort state (now 046's two-state drawer), with no
+  horizontal overflow and the map visible above it.
 - [ ] AC-4: **Preferences and map controls.** More shade/Balanced/More sun
   persist as `hot`/`balanced`/`cloudy`, Quieter streets persists as
   `avoid_traffic`, Reset restores the defaults, changes re-plan when both

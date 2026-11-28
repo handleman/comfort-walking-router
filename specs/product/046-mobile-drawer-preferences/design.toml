@@ -1,0 +1,27 @@
+# 046: the two mobile drawer states, cropped from the cached Figma frames
+# 6:57 (preferences) and 6:53 (preview). The map above the drawer is excluded
+# by the region, so live tiles never affect the comparison.
+
+[[visual]]
+id = "prefs-mobile"
+frame = "mobile"
+actual = "frontend/test-results/046-prefs-mobile.png"
+baseline = "specs/product/046-mobile-drawer-preferences/visual/prefs-mobile.png"
+x = 0
+y = 240
+w = 390
+h = 604
+min_similarity = 0.90
+ac = "AC-4"
+
+[[visual]]
+id = "preview-mobile"
+frame = "mobile"
+actual = "frontend/test-results/046-preview-mobile.png"
+baseline = "specs/product/046-mobile-drawer-preferences/visual/preview-mobile.png"
+x = 0
+y = 484
+w = 390
+h = 360
+min_similarity = 0.90
+ac = "AC-4"
