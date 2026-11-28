@@ -38,7 +38,7 @@
   backend calls. No UI changes in this task; Vitest with a mocked fetch for
   pull/merge/delete/pending/ack/offline/flag.
 
-- [ ] T5 (AC-5): **Remove the Postgres runtime.** Delete `app/db.py`,
+- [x] T5 (AC-5): **Remove the Postgres runtime.** Delete `app/db.py`,
   `app/migrations`, the DB repository modules (`holders`, `routes`, `prefs`),
   the old saved-routes CRUD/prefs endpoints and `bearer_holder` DB gate, the
   startup migration hook and the `app.db` imports. Keep the JSON snapshot
