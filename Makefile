@@ -2,7 +2,7 @@
 # App: make dev (bootstraps deps on first run). Swarm: make swarm-*.
 
 .PHONY: dev dev-setup dev-setup-python dev-backend dev-frontend test lint typecheck e2e \
-	swarm-run swarm-dash swarm-up swarm-test swarm-local swarm-up-local \
+	swarm-install swarm-run swarm-dash swarm-up swarm-test swarm-local swarm-up-local \
 	swarm-stop swarm-approve swarm-preflight provider-audit \
 	swarm-supervise swarm-report swarm-log swarm-night swarm-record \
 	swarm-bench swarm-bench-build swarm-bench-baseline swarm-bench-live swarm-parallel \
@@ -115,6 +115,9 @@ swarm-replay-one: ## One case with details: make swarm-replay-one CASE=<id>
 swarm-bench-live: ## Live replay of one case in a throwaway worktree: make swarm-bench-live CASE=<id>
 	@test -n "$(CASE)" || { echo "CASE=<corpus id> is required (see: make swarm-bench ARGS=--list)"; exit 2; }
 	harness/.venv/bin/python -m swarm.drivers.bench --live $(CASE)
+
+swarm-install: ## Install/upgrade the harness from the GitHub tag in harness/requirements.txt
+	harness/.venv/bin/python -m pip install -r harness/requirements.txt
 
 swarm-test: ## Harness install check (pin + version + preflight; the factory owns its unit tests)
 	@installed=$$(harness/.venv/bin/python -c "import importlib.metadata as m; print(m.version('handleman-hq'))"); \

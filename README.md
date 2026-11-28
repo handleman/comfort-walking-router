@@ -74,7 +74,7 @@ Single app test:
 
 Last verified 2026-11-16: **214 app tests + 724 harness tests** pass, ruff/mypy clean, Vite build OK, `make e2e` **12 passed** (fixture backend + `vite preview`).
 
-The app venv (`.venv`) and the harness venv (`harness/.venv`) are separate; do not mix them. The harness is a dependency (`handleman-hq`, installed from the GitHub tag or a local wheel), not a second copy of the source.
+The app venv (`.venv`) and the harness venv (`harness/.venv`) are separate; do not mix them. The harness is a dependency (`handleman-hq`, installed from the GitHub tag), not a second copy of the source.
 
 ## Verification
 
