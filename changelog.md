@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29 (factory v0.9.1: green gaps)
+- **handleman-hq v0.9.1 pinned** (068 green gaps). Adds subprocess coverage of
+  the public `hq` verbs, live-report freshness (age + recorded commit/source),
+  the `operator-rescue` rate in `hq report`, and path-aware brief e2e
+  resolution in the delta guard. `hq spec-check --strict` on the app is
+  **0 errors/0 warnings** and `make swarm-test`/preflight are green.
+- The 007 T9 pilot exposed the path bug: the brief said `e2e/geolocation.spec.ts`
+  while the file is `frontend/e2e/geolocation.spec.ts`, so the run stopped
+  `delta_incomplete` after the work landed. T9 was verified and recorded; the
+  guard now resolves the short path and has a regression test.
+
 ## 2026-11-28 (factory v0.9.0: green integrity)
 - **handleman-hq v0.9.0 pinned** (067 green integrity). The app is the pilot:
   `hq spec-check --strict` reports **0 errors / 0 warnings** and `make
