@@ -90,10 +90,15 @@ describe('saveLocalRoute', () => {
 })
 
 describe('recallLocalRoute', () => {
-  it('returns the matching route by id', () => {
+  it('returns the matching route by id and refreshes last access', () => {
     const saved = saveLocalRoute('Park entrance', SNAPSHOT)
 
-    expect(recallLocalRoute(saved.id)).toEqual(saved)
+    const recalled = recallLocalRoute(saved.id)
+    expect(recalled?.id).toBe(saved.id)
+    expect(recalled?.snapshot).toEqual(saved.snapshot)
+    expect(Date.parse(recalled?.last_accessed_at ?? '')).toBeGreaterThanOrEqual(
+      Date.parse(saved.last_accessed_at),
+    )
   })
 
   it('returns null for an unknown id', () => {

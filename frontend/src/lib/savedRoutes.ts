@@ -10,8 +10,9 @@ import {
   getLocalPrefs,
   listLocalRoutes,
   recallLocalRoute,
-  saveLocalRoute,
+  saveLocalRouteWithResult,
   updateLocalPrefs,
+  type LocalSavedRoute,
 } from './savedStore'
 
 /** A saved route as returned by the API. */
@@ -133,9 +134,17 @@ export function resetSavedAvailable(): void {
   /* local store is always available; nothing to reset */
 }
 
+/** Save a new route to the local store, reporting quota evictions. */
+export async function saveRouteWithResult(
+  name: string,
+  snapshot: RouteSnapshot,
+): Promise<{ route: LocalSavedRoute; evicted: LocalSavedRoute[] }> {
+  return saveLocalRouteWithResult(name, snapshot)
+}
+
 /** Save a new route to the local store. */
 export async function saveRoute(name: string, snapshot: RouteSnapshot): Promise<SavedRoute> {
-  return saveLocalRoute(name, snapshot)
+  return (await saveRouteWithResult(name, snapshot)).route
 }
 
 /** List all locally saved routes, newest first. */

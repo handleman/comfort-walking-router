@@ -151,6 +151,7 @@
           <button
             type="button"
             class="save-route"
+            data-testid="save-route"
             aria-label="Save route"
             on:click={() => dispatch('save')}
           >

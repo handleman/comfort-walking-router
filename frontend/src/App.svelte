@@ -79,7 +79,7 @@
     isSavedAvailable,
     listRoutes,
     recallRoute,
-    saveRoute,
+    saveRouteWithResult,
     updatePrefs,
   } from './lib/savedRoutes'
   import type { Prefs, SavedRoute } from './lib/savedRoutes'
@@ -140,6 +140,17 @@
   let showSavedWalks = false
   let showHowItWorks = false
   let savedError = ''
+  // T2: visible notice when the quota evicted the oldest synced walks.
+  let savedNotice = ''
+  let savedNoticeTimer: ReturnType<typeof setTimeout> | null = null
+  function announceSavedNotice(message: string) {
+    savedNotice = message
+    if (savedNoticeTimer) clearTimeout(savedNoticeTimer)
+    savedNoticeTimer = setTimeout(() => {
+      savedNotice = ''
+      savedNoticeTimer = null
+    }, 8000)
+  }
   let prefsError = ''
   let locateError = ''
   interface GeocodeContext {
@@ -790,7 +801,7 @@
     if (!route) return
     savedError = ''
     try {
-      const saved = await saveRoute(route.name, {
+      const { route: saved, evicted } = await saveRouteWithResult(route.name, {
         name: route.name,
         waypoints: route.waypoints,
         geometry: route.geometry,
@@ -807,7 +818,17 @@
         timestamp: route.timestamp,
         comfort_profile: route.comfort_profile,
       })
-      savedRoutes = [saved, ...savedRoutes.filter((r) => r.id !== saved.id)]
+      const evictedIds = new Set(evicted.map((r) => r.id))
+      savedRoutes = [
+        saved,
+        ...savedRoutes.filter((r) => r.id !== saved.id && !evictedIds.has(r.id)),
+      ]
+      if (evicted.length > 0) {
+        announceSavedNotice(
+          `Storage limit reached: removed ${evicted.length} older synced ` +
+            `${evicted.length === 1 ? 'walk' : 'walks'} to save “${saved.name}”.`,
+        )
+      }
     } catch (err) {
       savedError = err instanceof Error ? err.message : String(err)
     }
@@ -1391,6 +1412,10 @@
     />
   {/if}
 
+  {#if savedNotice && !showSavedWalks}
+    <div class="saved-toast" role="status" data-testid="saved-quota-toast">{savedNotice}</div>
+  {/if}
+
   {#if showSavedWalks && savedAvailable}
     <div class="dialog-scrim" role="presentation" on:click|self={() => (showSavedWalks = false)}>
       <section
@@ -1413,6 +1438,9 @@
         </header>
         {#if savedError}
           <p class="error" role="alert">{savedError}</p>
+        {/if}
+        {#if savedNotice}
+          <p class="saved-notice" role="status" data-testid="saved-quota-notice">{savedNotice}</p>
         {/if}
         {#if savedRoutes.length === 0}
           <p class="empty">No saved walks yet.</p>
@@ -2280,6 +2308,32 @@
     box-shadow: var(--cwr-shadow-card);
     font-size: 12px;
     font-weight: 600;
+  }
+
+  .saved-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 1200;
+    max-width: min(92vw, 420px);
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: #23431f;
+    color: #f7faf5;
+    font-size: 13px;
+    line-height: 1.4;
+    box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+  }
+
+  .saved-notice {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #e9f3e4;
+    color: #23431f;
+    font-size: 13px;
+    line-height: 1.4;
   }
 
   .dialog-scrim {
