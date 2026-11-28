@@ -13,7 +13,7 @@ Product under both loops: comfort-first walking router ("Google Maps for walks")
 - Order of work: `docs/roadmap.md`
 - Rules: `.specify/memory/constitution.md`, `AGENTS.md`
 - Decisions: `docs/architecture/` (ADRs 001–013)
-- Harness: [`handleman-hq`](https://github.com/handleman/handleman-hq) — installed in `harness/.venv` from the GitHub tag (not PyPI), configured by `swarm.yaml`
+- Harness: [`handleman-hq`](https://github.com/handleman/handleman-hq) — installed in `harness/.venv` from the GitHub tag, configured by `swarm.yaml`
 
 ## Specs
 | Spec | State | What |
@@ -74,7 +74,7 @@ Single app test:
 
 Last verified 2026-11-16: **214 app tests + 724 harness tests** pass, ruff/mypy clean, Vite build OK, `make e2e` **12 passed** (fixture backend + `vite preview`).
 
-The app venv (`.venv`) and the harness venv (`harness/.venv`) are separate; do not mix them. The harness is a dependency (`handleman-hq`, installed from the GitHub tag or a local wheel — there is no PyPI release), not a second copy of the source.
+The app venv (`.venv`) and the harness venv (`harness/.venv`) are separate; do not mix them. The harness is a dependency (`handleman-hq`, installed from the GitHub tag or a local wheel), not a second copy of the source.
 
 ## Verification
 

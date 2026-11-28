@@ -7,7 +7,7 @@ Verified command list and the repo's entrypoints / boundaries. See [GLOSSARY.md]
 - Install only: `make dev-setup` (Python 3.12 `.venv` from `requirements.txt` + `requirements-dev.txt`, then `npm install` in `frontend/`).
 - Run one side: `make dev-backend` (`http://localhost:8000/docs`), `make dev-frontend` (`http://localhost:5173`).
 - App tests: `make test` (`pytest`, scoped to `tests/`). Single test: `.venv/bin/python -m pytest tests/test_route_api.py::test_route_matches_contract -v`.
-- Harness install: from the GitHub tag in `harness/requirements.txt` (no PyPI release); install with `harness/.venv/bin/python -m pip install -r harness/requirements.txt`. `make swarm-test` checks the installed version and runs preflight.
+- Harness install: from the GitHub tag in `harness/requirements.txt`; install with `harness/.venv/bin/python -m pip install -r harness/requirements.txt`. `make swarm-test` checks the installed version and runs preflight.
 - Lint: `make lint` (`ruff check .`). Types: `make typecheck` (`mypy app tests`).
 - Frontend: `cd frontend && npm run check` (svelte-check), `npm run lint` (ESLint + Prettier check), `npm run format`, `npm run build`, `npm run dev`.
 - Swarm: `make swarm-run|swarm-local|swarm-dash|swarm-up|swarm-up-local|swarm-test|swarm-stop|swarm-approve|swarm-preflight`.
