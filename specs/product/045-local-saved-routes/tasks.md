@@ -38,17 +38,14 @@
   backend calls. No UI changes in this task; Vitest with a mocked fetch for
   pull/merge/delete/pending/ack/offline/flag.
 
-- [ ] T5 (AC-5): **Remove Postgres and rewrite 005.** Delete `app/db.py`,
-  `app/migrations`, the psycopg/Alembic dependencies and the DB repositories
-  (replace with `saved_store`); remove `DATABASE_URL` from `render.yaml`,
-  `.env.example`, docs and the Makefile; remove the `db:` and `drivers.db:`
-  entries from `swarm.yaml`, delete `harness/db.sh` and its `DB_ENV` Makefile
-  uses, and remove the `swarm-db-*` targets; remove the DB live checks from
-  004/005 `live.toml` and the DB gate.
-  Rewrite `specs/product/005-saved-routes` to the local/JSON sync contract and
-  its acceptance/tests/e2e so nothing skips for a missing DB. `/capabilities`
-  must not hide Saved because a database is absent. No test or run may require
-  Postgres.
+- [ ] T5 (AC-5): **Remove the Postgres runtime.** Delete `app/db.py`,
+  `app/migrations`, the DB repository modules (`holders`, `routes`, `prefs`),
+  the old saved-routes CRUD/prefs endpoints and `bearer_holder` DB gate, the
+  startup migration hook and the `app.db` imports. Keep the JSON snapshot
+  router and `store_holder`; `/capabilities` must not expose a DB requirement.
+  Remove `psycopg`/`alembic` from the app dependencies. Update/remove the tests
+  that import the DB layer; no app runtime import may require Postgres. (DB
+  tooling, env and the 005 rewrite are T9.)
 
 - [ ] T6 (AC-6): **Verification, docs and live round-trip.** Update app
   docs/README/AGENTS/changelog for local-first saved routes, `SAVED_ROUTES_FILE`
@@ -73,3 +70,11 @@
   warning; entering a code adopts that holder, pulls, merges local unsynced
   routes and pushes. Add Vitest for the code/merge helper and a two-context e2e
   (save in A, enter A's code in B, see the route) plus the `SAVED_SYNC=0` path.
+
+- [ ] T9 (AC-5): **Remove DB tooling and rewrite 005.** Delete `harness/db.sh`
+  and its `DB_ENV` Makefile uses, the `swarm-db-*` targets, the `db:` and
+  `drivers.db:` entries in `swarm.yaml`, `DATABASE_URL` from `render.yaml` and
+  `.env.example`, and the DB live checks in 004/005 `live.toml`/the live lane.
+  Rewrite `specs/product/005-saved-routes` and its acceptance/tests/e2e to the
+  local/JSON sync contract so nothing skips for a missing DB. Update docs/README
+  and confirm no test or run needs Postgres.
