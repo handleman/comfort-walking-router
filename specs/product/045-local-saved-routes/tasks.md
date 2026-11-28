@@ -30,7 +30,7 @@
   corrupt file, scoping and the endpoints. No Postgres import remains in the
   saved-routes path.
 
-- [ ] T4 (AC-4): **Sync engine.** Add the local↔snapshot sync in
+- [x] T4 (AC-4): **Sync engine.** Add the local↔snapshot sync in
   `savedStore`/`savedRoutes`: pull the bearer snapshot, merge by version/per-route
   `synced`, apply delete-stale-absent only to `synced` routes, keep unsynced
   routes, push local changes + `pending_deletes`, mark acked routes `synced`,
