@@ -25,14 +25,14 @@
   include fastest fields in `RouteSnapshot`, and render the preview's
   “Fastest route · X min / Y km” line only when the chosen route is longer.
   Cover with `frontend/src/lib/*.test.ts` and `frontend/e2e/preferences.spec.ts`.
-- [ ] T5 (AC-4): **Mobile visual and accessibility gate.** Capture 390×844
+- [x] T5 (AC-4): **Mobile visual and accessibility gate.** Capture 390×844
   screenshots to `frontend/test-results/046-prefs-mobile.png` and
   `frontend/test-results/046-preview-mobile.png`; the operator-owned
   `design.toml` and 6:57/6:53 baselines are already in place. Verify the two
   regions are ≥90 %, add reduced-motion and keyboard/ARIA assertions for the
   shade group, slider and toggle, and keep `npm --prefix frontend run check`
   green.
-- [ ] T6 (AC-5): **Verification.** Remove the old `PreferencesSheet` modal,
+- [x] T6 (AC-5): **Verification.** Remove the old `PreferencesSheet` modal,
   run pytest/ruff/mypy, frontend check/lint/unit, `make e2e`, strict acceptance
   and the 90 % visual regions, and confirm no regression in 001–045. (041 T5 is
   already marked superseded by the operator; docs stay outside the run scope.)

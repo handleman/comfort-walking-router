@@ -1,0 +1,16 @@
+# 046-mobile-drawer-preferences — Acceptance
+
+Generated: 2026-12-05T20:31:13Z · Verdict: **PASS** (0 failed · 1 passed · 0 unverified · 2 n/a · 2 e2e)
+
+| AC | Verdict | Source | Evidence |
+| --- | --- | --- | --- |
+| AC-2 | E2E | e2e | frontend/e2e/preferences.spec.ts |
+| AC-3 | E2E | e2e | frontend/e2e/preferences.spec.ts |
+| AC-1 | PASS | probe | found 1 element(s) |
+| AC-4 | N/A | declared | two 90% [[visual]] regions in design.toml compare the 390x844 drawer states; reduced motion is an e2e assertion |
+| AC-5 | N/A | declared | pytest/ruff/mypy + frontend check/lint/unit/e2e + strict acceptance are the gates |
+
+## Global checks
+
+- desktop: tiles=24 · leaflet=True · duplicateButtons=none · zeroSize=0 · overflow=False · routeRequests=0
+- mobile: tiles=24 · leaflet=True · duplicateButtons=none · zeroSize=0 · overflow=False · routeRequests=0

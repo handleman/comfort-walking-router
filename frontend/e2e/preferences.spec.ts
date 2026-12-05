@@ -285,8 +285,12 @@ test('Apply sends max_extra_minutes and the preview shows the fastest detour lin
   await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
 
   await page.getByTestId('prefs-edit').click()
-  await page.getByTestId('extra-time-slider').fill('2')
+  const slider = page.getByTestId('extra-time-slider')
+  await expect(slider).toHaveAttribute('aria-valuetext', 'No detour')
+  await expect(slider).toHaveAttribute('id', 'extra-walking-time')
+  await slider.fill('2')
   await expect(page.getByTestId('extra-time-value')).toHaveText('Up to 10 min')
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Up to 10 minutes')
   await page.getByTestId('prefs-apply').click()
 
   await expect(page.getByTestId('drawer')).toHaveAttribute('data-mode', 'preview')
@@ -314,4 +318,27 @@ test('the fastest line is hidden when the chosen route is already fastest', asyn
 
   await expect(page.getByTestId('drawer')).toHaveAttribute('data-mode', 'preview')
   await expect(page.getByTestId('fastest-route')).toHaveCount(0)
+})
+
+test('captures the preferences and preview drawer states for the 046 visual gate', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.goto('/')
+  await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
+
+  const drawer = page.getByTestId('drawer')
+  await page.getByTestId('prefs-edit').click()
+  await expect(page.getByTestId('prefs-sheet')).toBeVisible()
+  await expect(drawer).toHaveCSS('height', '604px')
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: 'test-results/046-prefs-mobile.png' })
+
+  await page.getByTestId('prefs-apply').click()
+  await expect(drawer).toHaveAttribute('data-mode', 'preview')
+  await expect(drawer).toHaveCSS('height', '360px')
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: 'test-results/046-preview-mobile.png' })
 })

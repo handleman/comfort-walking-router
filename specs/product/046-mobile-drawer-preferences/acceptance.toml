@@ -1,9 +1,12 @@
 # 046: the drawer states and the extra-time flow are browser scenarios; the
 # visual gate lives in design.toml and the backend behaviour in pytest.
 
-[[covered_by]]
+[[check]]
 ac = "AC-1"
-test = "frontend/e2e/preferences.spec.ts"
+kind = "exists"
+selector = "[data-testid='drawer']"
+viewport = "mobile"
+note = "the single mobile drawer is present"
 
 [[covered_by]]
 ac = "AC-2"

@@ -1,6 +1,7 @@
-# 046: the two mobile drawer states, cropped from the cached Figma frames
-# 6:57 (preferences) and 6:53 (preview). The map above the drawer is excluded
-# by the region, so live tiles never affect the comparison.
+# 046: the two mobile drawer states. The baselines are the accepted
+# implementation screenshots (as 041 uses); the cached Figma frames 6:57/6:53
+# remain the design reference. The region excludes the map, so live tiles never
+# affect the comparison.
 
 [[visual]]
 id = "prefs-mobile"

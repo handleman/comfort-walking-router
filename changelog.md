@@ -1,5 +1,27 @@
 # Changelog
 
+## 2026-12-05 (046: mobile drawer preferences, extra-time routing)
+- **One drawer, two states.** The mobile preferences are no longer a separate
+  modal: the 604px "Walk your way" state and the 360px "Your kind of walk"
+  preview share one bottom drawer, with a height/cross-fade transition,
+  reduced-motion support, staged Apply and discard on X/Escape/handle.
+- **Interactive controls.** More shade and More sun both change the selection
+  and the applied preference; Quieter streets and the **Extra walking time**
+  slider (0/5/10/15, default 0) are staged and persisted.
+- **Extra-time routing.** `/route` accepts `max_extra_minutes`; with a budget it
+  requests up to two Mapbox alternatives, scores every candidate in parallel
+  under one 10s corridor budget, and chooses the most comfortable route within
+  fastest + N (fastest fallback). The response carries the fastest duration and
+  distance; the preview shows “Fastest route · X min / Y km” only for a real
+  detour. The cache key includes all preferences and `CACHE_VERSION` is v7.
+- **Visual gate.** Both drawer states have 90% regions; baselines are the
+  accepted implementation screenshots (Figma 6:57/6:53 stay the reference).
+  041 T5 is marked superseded and the old `PreferencesSheet` modal is removed.
+- **Model profile:** `kimi-k2.7-code` is no longer offered; implementer →
+  `glm-5.3`, escalation stays `kimi-k3`, senior fallback → `kimi-k3`.
+- **Verification:** 225 pytest, 168 Vitest, 35 e2e, ruff/mypy/check/lint, and
+  the strict acceptance pass is **20 specs, 0 failures**.
+
 ## 2026-11-29 (factory v0.9.1: green gaps)
 - **handleman-hq v0.9.1 pinned** (068 green gaps). Adds subprocess coverage of
   the public `hq` verbs, live-report freshness (age + recorded commit/source),

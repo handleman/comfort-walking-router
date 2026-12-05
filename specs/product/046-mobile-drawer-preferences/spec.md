@@ -1,6 +1,6 @@
 # 046 Mobile Drawer Preferences — Spec
 
-Status: approved by grilling (2026-11-29); ready for the queue.
+Status: implemented (2026-12-05; strict acceptance PASS, 35 e2e).
 
 ## What / Why
 

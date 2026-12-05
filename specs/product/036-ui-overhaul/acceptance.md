@@ -1,6 +1,6 @@
 # 036-ui-overhaul — Acceptance
 
-Generated: 2026-11-28T19:50:25Z · Verdict: **PASS** (0 failed · 2 passed · 0 unverified · 4 n/a · 0 e2e)
+Generated: 2026-12-05T20:31:13Z · Verdict: **PASS** (0 failed · 2 passed · 0 unverified · 4 n/a · 0 e2e)
 
 | AC | Verdict | Source | Evidence |
 | --- | --- | --- | --- |

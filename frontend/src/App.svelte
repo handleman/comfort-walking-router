@@ -1284,7 +1284,7 @@
 <main>
   <div id="map" data-testid="map" bind:this={mapElement}></div>
 
-  <div class="map-controls">
+  <div class="map-controls" class:hidden={showPrefsSheet}>
     <button
       type="button"
       class="map-control"
@@ -2423,6 +2423,10 @@
   /* 041 T6: custom map controls replace Leaflet's default zoom; the locate
      button uses the same map.locate path as the sidebar retry. */
   :global(.leaflet-control-zoom) {
+    display: none;
+  }
+
+  .map-controls.hidden {
     display: none;
   }
 

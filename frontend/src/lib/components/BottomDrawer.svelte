@@ -328,7 +328,7 @@
               on:input={setExtraTime}
             />
             <div class="extra-time-stops" aria-hidden="true">
-              <span>0</span><span>5</span><span>10</span><span>15 min</span>
+              <span>No detour</span><span>15 min</span>
             </div>
           </div>
 

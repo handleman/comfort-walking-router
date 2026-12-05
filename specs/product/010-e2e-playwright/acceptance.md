@@ -1,6 +1,6 @@
 # 010-e2e-playwright — Acceptance
 
-Generated: 2026-11-28T19:50:25Z · Verdict: **UNVERIFIED** (0 failed · 0 passed · 0 unverified · 5 n/a · 0 e2e)
+Generated: 2026-12-05T20:31:13Z · Verdict: **UNVERIFIED** (0 failed · 0 passed · 0 unverified · 5 n/a · 0 e2e)
 
 | AC | Verdict | Source | Evidence |
 | --- | --- | --- | --- |

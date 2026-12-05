@@ -102,6 +102,22 @@ selector = "[data-testid='prefs-apply']"
 viewport = "mobile"
 note = "Apply preferences is present"
 
+# 046: the preferences are a drawer state, not a modal over the preview. Close
+# them before the AC-5 walk-start check, which belongs to the preview state.
+[[check]]
+ac = "AC-3"
+kind = "click"
+selector = "[data-testid='prefs-close']"
+viewport = "mobile"
+note = "Close preferences and return to the preview"
+
+[[check]]
+ac = "AC-3"
+kind = "wait_for"
+selector = "[data-testid='drawer'][data-mode='preview']"
+viewport = "mobile"
+note = "The preview drawer is visible again"
+
 [[check]]
 ac = "AC-4"
 kind = "exists"
