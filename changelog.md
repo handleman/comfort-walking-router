@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-06 (factory v0.9.5 + DeepSeek implementer profile)
+- **handleman-hq v0.9.5 pinned.** Fixes `hq preflight --probe-tools`: CrewAI's
+  `LLM.call()` rejects `tool_choice`, so the probe never reached the model. The
+  probe now passes only the tool schema; `--probe-tools` is green for the
+  implementer, auditor and escalation roles (and the vision roles).
+- **Model profile:** implementer `deepseek-v4-pro` ($1.32/$3.96), fallback
+  `glm-5.3`; escalation `kimi-k3`, fallback `deepseek-v4-pro`; auditor
+  `qwen3.8-flash`. DeepSeek is text-only, so Kimi K3/Claude/Gemini remain the
+  vision roles. This is the cost-oriented alternative to K2.7/K3 for coding.
+
 ## 2026-12-06 (factory v0.9.4: round read budget)
 - **handleman-hq v0.9.4 pinned.** Writer-role implementer/coder rounds now stop
   receiving file content after **300k characters** (`SWARM_ROUND_READ_CHARS`),
