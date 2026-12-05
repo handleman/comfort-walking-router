@@ -57,7 +57,6 @@
   import TopSearchCard from './lib/components/TopSearchCard.svelte'
   import BottomDrawer from './lib/components/BottomDrawer.svelte'
   import ComfortPanel from './lib/components/ComfortPanel.svelte'
-  import PreferencesSheet from './lib/components/PreferencesSheet.svelte'
   import RouteCard from './lib/components/RouteCard.svelte'
   import WalkControls from './lib/WalkControls.svelte'
   import StartLocationModal from './lib/components/StartLocationModal.svelte'
@@ -1464,31 +1463,24 @@
       destinationLabel={end}
       canBuild={endCoords !== null}
       {building}
-      on:edit={() => (showPrefsSheet = true)}
-      on:build={handleBuildRoute}
-      on:start={() => startWalk(walkRoute, route?.comfort_profile ?? [])}
-      on:save={handleSaveRoute}
-      on:saved={() => (showSavedWalks = true)}
-      {savedAvailable}
-    />
-
-    <!-- 041 T5 (AC-3/AC-4): the mobile "Walk your way" comfort sheet, opened
-         from the results sheet's Edit. It stages shade/quieter locally; the
-         footer's "Apply preferences" saves, closes and re-plans. -->
-    <PreferencesSheet
-      bind:open={showPrefsSheet}
+      mode={showPrefsSheet ? 'preferences' : 'preview'}
       preference={shade}
-      {avoidTraffic}
       weather={route
         ? {
             temperature: route.weather.temperature,
             cloudCover: route.weather.cloudCover ?? route.weather.cloud_cover ?? 0,
           }
         : null}
+      on:edit={() => (showPrefsSheet = true)}
       on:close={() => (showPrefsSheet = false)}
       on:shade={handleSheetShade}
       on:quieter={handleSheetQuieter}
       on:apply={handlePrefsSheetApply}
+      on:build={handleBuildRoute}
+      on:start={() => startWalk(walkRoute, route?.comfort_profile ?? [])}
+      on:save={handleSaveRoute}
+      on:saved={() => (showSavedWalks = true)}
+      {savedAvailable}
     />
   {/if}
 

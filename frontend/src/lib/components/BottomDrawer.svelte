@@ -5,7 +5,8 @@
   // the 32x4 handle. It owns the sheet chrome — the 20/600 title, the Walking
   // pill, the brand-tint preferences summary and the shared <RouteCard /> —
   // and never renders the desktop-only <ControlsContent />.
-  import { createEventDispatcher } from 'svelte'
+  import { createEventDispatcher, onMount } from 'svelte'
+  import { fade } from 'svelte/transition'
   import RouteCard from './RouteCard.svelte'
   import { stop, walkMode } from '../walkMode'
   import type { ComfortProfileSegment } from '../map/comfortBands'
@@ -49,21 +50,66 @@
   export let destinationLabel = ''
   /** True while App is building the route for the picked destination. */
   export let building = false
+  /** The two states share this drawer; preferences is not a second dialog. */
+  export let mode: 'preview' | 'preferences' = 'preview'
+  export let preference: 'hot' | 'cloudy' | 'balanced' = 'balanced'
+  export let weather: { temperature: number; cloudCover: number } | null = null
 
   const dispatch = createEventDispatcher<{
     edit: null
+    close: null
+    apply: null
+    shade: 'hot' | 'cloudy' | 'balanced'
+    quieter: boolean
     start: null
     save: null
     saved: null
     build: null
   }>()
 
+  // Keep a height transition measurable even before the browser has painted
+  // the next state; reduced-motion still removes the transition entirely.
+  let prefersReducedMotion = false
+  $: stateTransition = { duration: prefersReducedMotion ? 0 : 220 }
+
+  onMount(() => {
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => (prefersReducedMotion = query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  })
+
+  function closePreferences(): void {
+    mode = 'preview'
+    open = true
+    dispatch('close')
+  }
+
+  function applyPreferences(): void {
+    mode = 'preview'
+    open = true
+    dispatch('apply')
+  }
+
   // Auto-open once a walk result exists, unless App parked it for a build;
   // the handle still collapses it.
   $: if (route && !suppressAutoOpen) open = true
 
   function toggle() {
+    if (mode === 'preferences') {
+      closePreferences()
+      return
+    }
     open = !open
+  }
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && mode === 'preferences') {
+      event.preventDefault()
+      event.stopPropagation()
+      closePreferences()
+    }
   }
 
   // Material Design glyphs kept inline: the sheet only needs these two.
@@ -73,121 +119,275 @@
     'M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7z'
   const SAVE_PATH =
     'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15l-5-2.18L7 18V5h10v13z'
+  const CLOSE_PATH =
+    'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'
+  const CHECK_PATH = 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'
+  const SUN_PATH =
+    'M6.76 4.84l-1.8-1.79-1.41 1.41 1.79 1.79 1.42-1.41zM4 10.5H1v2h3v-2zm9-9.95h-2V3.5h2V.55zm7.45 3.91l-1.41-1.41-1.79 1.79 1.41 1.41 1.79-1.79zm-3.21 13.7l1.79 1.8 1.41-1.41-1.8-1.79-1.4 1.4zM20 10.5v2h3v-2h-3zm-8-5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm-1 16.95h2V19.5h-2v2.95zm-7.45-3.91l1.41 1.41 1.79-1.8-1.41-1.41-1.79 1.8z'
+  const PARK_PATH = 'M17 12h2L12 2 5.05 12H7l-3.9 6h6.92v4h4v-4h6.9L17 12z'
+  const CLOUD_PATH =
+    'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM19 18H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h.71C7.37 7.69 9.48 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3s-1.34 3-3 3z'
 </script>
 
-<div class="bottom-drawer" class:open data-open={open} data-testid="drawer">
+<svelte:window on:keydown={onKeydown} />
+
+<div
+  class="bottom-drawer"
+  class:open
+  class:preferences={mode === 'preferences'}
+  data-open={open}
+  data-mode={mode}
+  data-testid="drawer"
+  style:height={mode === 'preferences' ? '604px' : '360px'}
+>
   <button
     type="button"
     class="grab-handle"
     data-testid="drawer-handle"
     aria-expanded={open}
     aria-controls="bottom-drawer-body"
-    aria-label={open ? 'Collapse walk results' : 'Expand walk results'}
+    aria-label={mode === 'preferences'
+      ? 'Close preferences'
+      : open
+        ? 'Collapse walk results'
+        : 'Expand walk results'}
     on:click={toggle}
   >
     <span class="handle-bar" aria-hidden="true"></span>
   </button>
 
-  <div class="drawer-body" id="bottom-drawer-body" role="region" aria-label="Your kind of walk">
-    <div class="sheet-head">
-      <h2 class="sheet-title">Your kind of walk</h2>
-      <span class="walk-pill">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={WALK_PATH} />
-        </svg>
-        Walking
-      </span>
-      {#if savedAvailable}
-        <button
-          type="button"
-          class="sheet-saved"
-          data-testid="saved-walks-mobile"
-          on:click={() => dispatch('saved')}
-        >
-          Saved
-        </button>
-      {/if}
-    </div>
-
-    <div class="prefs-row">
-      <span class="prefs-text">{preferenceSummary}</span>
-      <button
-        type="button"
-        class="prefs-edit"
-        data-testid="prefs-edit"
-        on:click={() => dispatch('edit')}>Edit</button
+  <div
+    class="drawer-body"
+    id="bottom-drawer-body"
+    role="region"
+    aria-label={mode === 'preferences' ? 'Walk your way' : 'Your kind of walk'}
+    data-mode={mode}
+  >
+    {#if mode === 'preferences'}
+      <section
+        class="drawer-state preferences-state"
+        data-testid="prefs-sheet"
+        aria-labelledby="prefs-title"
+        in:fade={stateTransition}
+        out:fade={stateTransition}
       >
-    </div>
+        <div class="prefs-head">
+          <div class="prefs-titles">
+            <h2 class="prefs-title" id="prefs-title">Walk your way</h2>
+            <p class="prefs-subtitle">Find the route that feels good.</p>
+          </div>
+          <button
+            type="button"
+            class="prefs-close"
+            data-testid="prefs-close"
+            aria-label="Close preferences"
+            on:click={closePreferences}
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"
+              ><path d={CLOSE_PATH} /></svg
+            >
+          </button>
+        </div>
 
-    <RouteCard {route} profile={segments} {avoidTraffic} {suggestionAttribution} compact />
+        <div class="prefs-body">
+          {#if weather}
+            <div class="weather-card" role="status" aria-label="Weather advice">
+              <span class="weather-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d={SUN_PATH} /></svg>
+              </span>
+              <div class="weather-copy">
+                <p class="weather-title">
+                  {weather.cloudCover >= 70 ? 'Overcast' : 'Sunny'}, {Math.round(
+                    weather.temperature,
+                  )}°C
+                </p>
+                <p class="weather-sub">
+                  {weather.cloudCover >= 70
+                    ? 'A brighter route can feel better.'
+                    : 'A shady route can feel cooler.'}
+                </p>
+              </div>
+            </div>
+          {/if}
 
-    {#if route}
-      <div class="sheet-cta">
-        {#if $walkMode.active || $walkMode.arrived}
+          <div class="shade-heading">
+            <p class="shade-title">Sun &amp; shade</p>
+            <p class="shade-hint">Your preference</p>
+          </div>
+          <div class="shade-segment" role="group" aria-label="Sun and shade preference">
+            <button
+              type="button"
+              class="shade-option"
+              class:active={preference === 'hot'}
+              data-testid="shade-more"
+              aria-pressed={preference === 'hot'}
+              on:click={() => dispatch('shade', 'hot')}
+            >
+              <span class="shade-icon" aria-hidden="true"
+                ><svg viewBox="0 0 24 24" fill="currentColor"><path d={PARK_PATH} /></svg></span
+              >
+              <span class="shade-label">More shade</span>
+            </button>
+            <button
+              type="button"
+              class="shade-option"
+              class:active={preference === 'balanced'}
+              data-testid="shade-balanced"
+              aria-pressed={preference === 'balanced'}
+              on:click={() => dispatch('shade', 'balanced')}
+            >
+              <span class="shade-icon" aria-hidden="true"
+                ><svg viewBox="0 0 24 24" fill="currentColor"><path d={CLOUD_PATH} /></svg></span
+              >
+              <span class="shade-label">Balanced</span>
+            </button>
+            <button
+              type="button"
+              class="shade-option"
+              class:active={preference === 'cloudy'}
+              data-testid="shade-more-sun"
+              aria-pressed={preference === 'cloudy'}
+              on:click={() => dispatch('shade', 'cloudy')}
+            >
+              <span class="shade-icon" aria-hidden="true"
+                ><svg viewBox="0 0 24 24" fill="currentColor"><path d={SUN_PATH} /></svg></span
+              >
+              <span class="shade-label">More sun</span>
+            </button>
+          </div>
+          <p class="shade-helper">Prefer tree cover and shaded streets.</p>
+
           <button
             type="button"
-            class="walk-stop"
-            data-testid="stop-walk"
-            aria-label="Stop walk mode"
-            on:click={() => stop()}
+            class="quieter-row"
+            class:active={avoidTraffic}
+            data-testid="quieter-toggle"
+            aria-pressed={avoidTraffic}
+            on:click={() => dispatch('quieter', !avoidTraffic)}
           >
-            <span>Stop walk</span>
+            <span class="quieter-copy">
+              <span class="quieter-title">Quieter streets</span>
+              <span class="quieter-sub">Stay farther from noisy, busy roads.</span>
+            </span>
+            <span class="quieter-switch" aria-hidden="true"></span>
           </button>
-        {:else}
+
           <button
             type="button"
-            class="walk-start"
-            data-testid="start-walk"
-            aria-label="Start walk mode"
-            on:click={() => dispatch('start')}
+            class="prefs-apply"
+            data-testid="prefs-apply"
+            on:click={applyPreferences}
           >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d={ARROW_PATH} />
-            </svg>
-            <span>Start walk</span>
+            <span class="prefs-apply-icon" aria-hidden="true"
+              ><svg viewBox="0 0 24 24" fill="currentColor"><path d={CHECK_PATH} /></svg></span
+            >
+            <span class="prefs-apply-label">Apply preferences</span>
           </button>
-        {/if}
-        {#if savedAvailable}
-          <button
-            type="button"
-            class="save-route"
-            data-testid="save-route"
-            aria-label="Save route"
-            on:click={() => dispatch('save')}
-          >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d={SAVE_PATH} />
-            </svg>
-          </button>
-        {/if}
-      </div>
+        </div>
+      </section>
     {:else}
-      <!-- No-route builder (042 T1): a map-picked destination has no walk yet,
+      <div class="drawer-state preview-state" in:fade={stateTransition} out:fade={stateTransition}>
+        <div class="sheet-head">
+          <h2 class="sheet-title">Your kind of walk</h2>
+          <span class="walk-pill">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d={WALK_PATH} />
+            </svg>
+            Walking
+          </span>
+          {#if savedAvailable}
+            <button
+              type="button"
+              class="sheet-saved"
+              data-testid="saved-walks-mobile"
+              on:click={() => dispatch('saved')}
+            >
+              Saved
+            </button>
+          {/if}
+        </div>
+
+        <div class="prefs-row">
+          <span class="prefs-text">{preferenceSummary}</span>
+          <button
+            type="button"
+            class="prefs-edit"
+            data-testid="prefs-edit"
+            on:click={() => dispatch('edit')}>Edit</button
+          >
+        </div>
+
+        <RouteCard {route} profile={segments} {avoidTraffic} {suggestionAttribution} compact />
+
+        {#if route}
+          <div class="sheet-cta">
+            {#if $walkMode.active || $walkMode.arrived}
+              <button
+                type="button"
+                class="walk-stop"
+                data-testid="stop-walk"
+                aria-label="Stop walk mode"
+                on:click={() => stop()}
+              >
+                <span>Stop walk</span>
+              </button>
+            {:else}
+              <button
+                type="button"
+                class="walk-start"
+                data-testid="start-walk"
+                aria-label="Start walk mode"
+                on:click={() => dispatch('start')}
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d={ARROW_PATH} />
+                </svg>
+                <span>Start walk</span>
+              </button>
+            {/if}
+            {#if savedAvailable}
+              <button
+                type="button"
+                class="save-route"
+                data-testid="save-route"
+                aria-label="Save route"
+                on:click={() => dispatch('save')}
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d={SAVE_PATH} />
+                </svg>
+              </button>
+            {/if}
+          </div>
+        {:else}
+          <!-- No-route builder (042 T1): a map-picked destination has no walk yet,
            so the sheet shows where you are going, the preferences the walk
            will use and the one action that builds it. -->
-      <div class="builder" data-testid="route-builder">
-        {#if destinationLabel}
-          <p class="builder-destination">{destinationLabel}</p>
+          <div class="builder" data-testid="route-builder">
+            {#if destinationLabel}
+              <p class="builder-destination">{destinationLabel}</p>
+            {/if}
+            <button
+              type="button"
+              class="build-route"
+              data-testid="build-route"
+              disabled={!canBuild || building}
+              on:click={() => dispatch('build')}
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d={WALK_PATH} />
+              </svg>
+              <span>{building ? 'Finding your walk…' : 'Build route'}</span>
+            </button>
+            {#if error}
+              <p class="builder-error" role="alert" data-testid="build-error">{error}</p>
+            {/if}
+          </div>
         {/if}
-        <button
-          type="button"
-          class="build-route"
-          data-testid="build-route"
-          disabled={!canBuild || building}
-          on:click={() => dispatch('build')}
-        >
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d={WALK_PATH} />
-          </svg>
-          <span>{building ? 'Finding your walk…' : 'Build route'}</span>
-        </button>
-        {#if error}
-          <p class="builder-error" role="alert" data-testid="build-error">{error}</p>
-        {/if}
+
+        <slot />
       </div>
     {/if}
-
-    <slot />
   </div>
 </div>
 
@@ -209,7 +409,13 @@
     border-radius: 18px 18px 0 0;
     box-shadow: var(--cwr-shadow-card);
     transform: translateY(calc(100% - 24px));
-    transition: transform 0.25s ease;
+    transition:
+      transform 250ms ease,
+      height 220ms ease;
+  }
+
+  .bottom-drawer.preferences {
+    max-height: calc(100dvh - 24px);
   }
 
   .bottom-drawer.open {
@@ -244,12 +450,302 @@
   }
 
   .drawer-body {
+    position: relative;
     display: flex;
     flex: 1;
     min-height: 0;
     flex-direction: column;
     overflow-y: auto;
     padding: 0 16px 4px;
+  }
+
+  .drawer-state {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .preferences-state {
+    overflow-y: auto;
+  }
+
+  .preferences-state .prefs-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 18px;
+  }
+
+  .prefs-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .prefs-titles {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .prefs-title {
+    margin: 0;
+    color: #1b2d24;
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .prefs-subtitle {
+    margin: 0;
+    color: #5c6b62;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .prefs-close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #f1f5ee;
+    color: #1b2d24;
+    cursor: pointer;
+  }
+
+  .prefs-close svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .weather-card {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: 60px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: var(--cwr-sun-bg);
+  }
+
+  .weather-icon {
+    display: inline-flex;
+    flex: none;
+    color: #6e5428;
+  }
+
+  .weather-icon svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .weather-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .weather-title,
+  .weather-sub,
+  .shade-title,
+  .shade-hint,
+  .shade-helper {
+    margin: 0;
+  }
+
+  .weather-title {
+    color: #6e5428;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .weather-sub,
+  .shade-helper {
+    color: #738078;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .shade-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .shade-title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .shade-hint {
+    color: #738078;
+    font-size: 11px;
+  }
+
+  .shade-segment {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    width: 100%;
+    height: 64px;
+    padding: 4px;
+    border-radius: 12px;
+    background: #f1f5ee;
+  }
+
+  .shade-option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    height: 56px;
+    padding: 0;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #5c6b62;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .shade-option.active {
+    background: #fff;
+    color: var(--cwr-brand, #17765c);
+    box-shadow: inset 0 0 0 1.5px var(--cwr-brand, #17765c);
+  }
+
+  .shade-icon,
+  .prefs-apply-icon {
+    display: inline-flex;
+  }
+
+  .shade-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .shade-label {
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .quieter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 4px 0;
+    border: none;
+    background: transparent;
+    color: var(--cwr-ink, #1b2d24);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .quieter-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .quieter-title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .quieter-sub {
+    color: #738078;
+    font-size: 12px;
+  }
+
+  .quieter-switch {
+    position: relative;
+    flex: none;
+    width: 44px;
+    height: 26px;
+    border-radius: 13px;
+    background: #dbe3d6;
+  }
+
+  .quieter-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  .quieter-row.active .quieter-switch {
+    background: var(--cwr-brand, #2f7d4f);
+  }
+
+  .quieter-row.active .quieter-switch::after {
+    transform: translateX(18px);
+  }
+
+  .prefs-apply {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: 52px;
+    margin-top: auto;
+    padding: 0 20px;
+    border: none;
+    border-radius: 999px;
+    background: var(--cwr-brand, #17765c);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .prefs-apply-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .prefs-close:focus-visible,
+  .shade-option:focus-visible,
+  .quieter-row:focus-visible,
+  .prefs-apply:focus-visible {
+    outline: 2px solid #2f7d4f;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bottom-drawer {
+      transition: none;
+    }
+
+    .quieter-switch,
+    .quieter-switch::after {
+      transition: none;
+    }
   }
   /* The shared RouteCard renders its duration at 25/600 inside the sheet.
      :global() because the card is a child component. */

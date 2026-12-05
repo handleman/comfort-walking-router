@@ -1,6 +1,6 @@
 # 046 Mobile Drawer Preferences — Tasks
 
-- [ ] T1 (AC-1): **Two-state drawer shell.** Replace the `PreferencesSheet`
+- [x] T1 (AC-1): **Two-state drawer shell.** Replace the `PreferencesSheet`
   modal/scrim with a `preferences` mode inside `frontend/src/lib/components/BottomDrawer.svelte`:
   604 px preferences body, 360 px preview body, height + cross-fade animation,
   reduced-motion guard, mobile only, and the existing `data-testid`s retained.

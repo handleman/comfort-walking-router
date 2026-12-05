@@ -89,6 +89,52 @@ test('repeating an identical route query renders the cached result without a sec
   expect(routeRequestCount()).toBe(1)
 })
 
+test('mobile preferences and preview share one animated drawer without a scrim', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.goto('/')
+
+  const drawer = page.getByTestId('drawer')
+  await expect(drawer).toHaveAttribute('data-mode', 'preview')
+  await expect(drawer).toHaveCSS('height', '360px')
+  await expect(page.locator('.prefs-scrim')).toHaveCount(0)
+
+  if ((await drawer.getAttribute('data-open')) === 'false') {
+    await page.getByTestId('drawer-handle').click()
+  }
+  await page.getByTestId('prefs-edit').click()
+  await expect(drawer).toHaveAttribute('data-mode', 'preferences')
+  await expect(page.getByTestId('prefs-sheet')).toBeVisible()
+  await expect(drawer).toHaveCSS('height', '604px')
+  await expect(page.getByRole('dialog', { name: 'Walk your way' })).toHaveCount(0)
+
+  await page.getByTestId('prefs-apply').click()
+  await expect(drawer).toHaveAttribute('data-mode', 'preview')
+  await expect(page.getByTestId('prefs-sheet')).toHaveCount(0)
+  await expect(drawer).toHaveCSS('height', '360px')
+  await expect(page.locator('.prefs-scrim')).toHaveCount(0)
+})
+
+test('mobile drawer height and state changes are instant with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.goto('/')
+
+  const drawer = page.getByTestId('drawer')
+  await expect(drawer).toHaveCSS('transition-duration', '0s')
+  if ((await drawer.getAttribute('data-open')) === 'false') {
+    await page.getByTestId('drawer-handle').click()
+  }
+  await page.getByTestId('prefs-edit').click()
+  await expect(page.getByTestId('prefs-sheet')).toBeVisible()
+  await expect(drawer).toHaveCSS('height', '604px')
+})
+
 test('a manual preference survives a reload', async ({ page }) => {
   await enableFixturesMode(page)
   await setGeolocation(page, 48.137, 11.575)
