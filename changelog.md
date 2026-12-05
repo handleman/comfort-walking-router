@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-06 (factory v0.9.4: round read budget)
+- **handleman-hq v0.9.4 pinned.** Writer-role implementer/coder rounds now stop
+  receiving file content after **300k characters** (`SWARM_ROUND_READ_CHARS`),
+  returning a short “write now” block; the budget resets per round and is
+  recorded as `read_chars`/`read_budget` in `run.json.rounds`. Auditor/verifier
+  reads are unaffected. This bounds the 1.8–2.2M-token escalation prompts that
+  drove the $6.77/$5.65 cap runs.
+- App: `hq 0.9.4`, `make swarm-test`/preflight and `spec-check` green. A cap
+  coefficient is not needed while 070 auto-finishes green caps.
+
 ## 2026-12-05 (factory v0.9.3: autonomous completion)
 - **handleman-hq v0.9.3 pinned.** A green per-task cap now runs a verify-only
   audit automatically in the same queue invocation, a gate `124` is retried
