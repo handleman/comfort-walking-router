@@ -257,3 +257,61 @@ test('a manual preference survives a reload', async ({ page }) => {
     'true',
   )
 })
+
+test('Apply sends max_extra_minutes and the preview shows the fastest detour line', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  const requestBodies: Array<Record<string, unknown>> = []
+  page.on('request', (request) => {
+    if (request.url().includes('/route') && request.method() === 'POST') {
+      requestBodies.push(request.postDataJSON() as Record<string, unknown>)
+    }
+  })
+  await page.route('**/route', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as Record<string, unknown>
+    body.fastest_duration_s = Math.max(60, Number(body.duration_s) - 240)
+    body.fastest_distance_m = Math.max(100, Number(body.distance_m) - 300)
+    await route.fulfill({
+      status: response.status(),
+      headers: response.headers(),
+      json: body,
+    })
+  })
+  await page.goto('/')
+  await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
+
+  await page.getByTestId('prefs-edit').click()
+  await page.getByTestId('extra-time-slider').fill('2')
+  await expect(page.getByTestId('extra-time-value')).toHaveText('Up to 10 min')
+  await page.getByTestId('prefs-apply').click()
+
+  await expect(page.getByTestId('drawer')).toHaveAttribute('data-mode', 'preview')
+  await expect(page.getByTestId('fastest-route')).toContainText('Fastest route')
+  expect(requestBodies.at(-1)?.max_extra_minutes).toBe(10)
+})
+
+test('the fastest line is hidden when the chosen route is already fastest', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.route('**/route', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as Record<string, unknown>
+    body.fastest_duration_s = body.duration_s
+    body.fastest_distance_m = body.distance_m
+    await route.fulfill({
+      status: response.status(),
+      headers: response.headers(),
+      json: body,
+    })
+  })
+  await page.goto('/')
+  await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
+
+  await expect(page.getByTestId('drawer')).toHaveAttribute('data-mode', 'preview')
+  await expect(page.getByTestId('fastest-route')).toHaveCount(0)
+})

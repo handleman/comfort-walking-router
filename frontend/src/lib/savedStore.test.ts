@@ -132,6 +132,12 @@ describe('local preferences', () => {
     })
   })
 
+  it('persists the extra walking time stop', () => {
+    updateLocalPrefs({ max_extra_minutes: 10 })
+
+    expect(getLocalPrefs().max_extra_minutes).toBe(10)
+  })
+
   it('resetLocalPrefs restores defaults', () => {
     updateLocalPrefs({ quiet: 100 })
     resetLocalPrefs()
@@ -245,5 +251,18 @@ describe('wired round-trip (AC-1)', () => {
     updateLocalPrefs({ quiet: 40 })
 
     expect(storage['swarm_saved_routes_token']).toBe('token-abc-123')
+  })
+})
+
+describe('fastest-route metadata', () => {
+  it('round-trips the fastest fields with a saved snapshot', () => {
+    const saved = saveLocalRoute('Detour', {
+      ...SNAPSHOT,
+      fastest_duration_s: 600,
+      fastest_distance_m: 900,
+    })
+
+    expect(recallLocalRoute(saved.id)?.snapshot.fastest_duration_s).toBe(600)
+    expect(recallLocalRoute(saved.id)?.snapshot.fastest_distance_m).toBe(900)
   })
 })

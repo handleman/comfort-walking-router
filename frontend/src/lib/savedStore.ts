@@ -424,6 +424,7 @@ export const DEFAULT_LOCAL_PREFS: Prefs = {
   greenery: 0,
   prefer_lit: false,
   avoid_traffic: false,
+  max_extra_minutes: 0,
 }
 
 /** Read local preferences from localStorage. */

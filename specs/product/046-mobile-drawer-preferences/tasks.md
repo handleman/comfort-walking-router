@@ -20,7 +20,7 @@
   `fastest_duration_s`/`fastest_distance_m`, explain detour/fallback, extend the
   cache key and bump `CACHE_VERSION`. Tests in `tests/test_route_alternatives.py`
   and the contract test.
-- [ ] T4 (AC-3): **Frontend extra-time wiring.** Persist `max_extra_minutes` in
+- [x] T4 (AC-3): **Frontend extra-time wiring.** Persist `max_extra_minutes` in
   `frontend/src/lib/savedStore.ts`/`savedRoutes.ts`, send it with `/route`,
   include fastest fields in `RouteSnapshot`, and render the preview's
   “Fastest route · X min / Y km” line only when the chosen route is longer.

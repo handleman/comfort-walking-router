@@ -80,6 +80,8 @@ export interface Prefs {
   greenery: number
   prefer_lit: boolean
   avoid_traffic: boolean
+  /** 046: allowed detour budget in minutes (0/5/10/15). */
+  max_extra_minutes: number
 }
 
 /** The route payload captured when a route is saved. */
@@ -96,6 +98,9 @@ export interface RouteSnapshot {
   weather: { temperature: number; cloudCover: number }
   comfort_profile: ComfortProfileSegment[] | null
   timestamp: string
+  /** 046: the fastest candidate, kept with the saved snapshot. */
+  fastest_duration_s?: number | null
+  fastest_distance_m?: number | null
 }
 
 const TOKEN_KEY = 'swarm_saved_routes_token'

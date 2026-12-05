@@ -31,6 +31,8 @@
     comfort_profile: ComfortProfileSegment[] | null
     attribution?: string
     explanation: string[]
+    fastest_duration_s?: number | null
+    fastest_distance_m?: number | null
   }
 
   export let route: SheetRoute | null = null
@@ -381,6 +383,15 @@
         </div>
 
         <RouteCard {route} profile={segments} {avoidTraffic} {suggestionAttribution} compact />
+
+        {#if route?.fastest_duration_s != null && route.duration_s > route.fastest_duration_s + 1}
+          <p class="fastest-route" data-testid="fastest-route">
+            <span>Fastest route · {Math.round(route.fastest_duration_s / 60)} min</span>
+            {#if route.fastest_distance_m != null}
+              <span>{(route.fastest_distance_m / 1000).toFixed(1)} km</span>
+            {/if}
+          </p>
+        {/if}
 
         {#if route}
           <div class="sheet-cta">
@@ -906,6 +917,21 @@
   .walk-pill svg {
     width: 14px;
     height: 14px;
+  }
+
+  .fastest-route {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 8px 2px 10px;
+    color: #63756a;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .fastest-route span:first-child {
+    font-weight: 600;
   }
 
   .prefs-row {

@@ -34,6 +34,8 @@
     preference_source: 'auto' | 'manual'
     weather: Weather
     attribution?: string
+    fastest_duration_s?: number | null
+    fastest_distance_m?: number | null
   }
 
   import { onMount, tick } from 'svelte'
@@ -348,6 +350,7 @@
           ...(shadeManual ? { preference: shade } : {}),
           prefer_lit: prefs?.prefer_lit ?? false,
           avoid_traffic: avoidTraffic,
+          max_extra_minutes: maxExtraMinutes,
         }),
       })
       if (!response.ok) {
@@ -574,7 +577,7 @@
         shadeManual = true
       }
       avoidTraffic = prefs.avoid_traffic
-      const extraMinutes = (prefs as Prefs & { max_extra_minutes?: number }).max_extra_minutes
+      const extraMinutes = prefs.max_extra_minutes
       if (extraMinutes === 0 || extraMinutes === 5 || extraMinutes === 10 || extraMinutes === 15) {
         maxExtraMinutes = extraMinutes
       }
@@ -949,6 +952,8 @@
         },
         timestamp: route.timestamp,
         comfort_profile: route.comfort_profile,
+        fastest_duration_s: route.fastest_duration_s,
+        fastest_distance_m: route.fastest_distance_m,
       })
       const evictedIds = new Set(evicted.map((r) => r.id))
       savedRoutes = [
@@ -989,6 +994,8 @@
         preference_source: snap.preference_source,
         weather: snap.weather,
         comfort_profile: snap.comfort_profile,
+        fastest_duration_s: snap.fastest_duration_s,
+        fastest_distance_m: snap.fastest_distance_m,
       }
       start = ''
       end = ''
@@ -1065,7 +1072,12 @@
   async function persistComfort() {
     if (!prefs) return
     prefsError = ''
-    prefs = { ...prefs, default_preference: shade, avoid_traffic: avoidTraffic }
+    prefs = {
+      ...prefs,
+      default_preference: shade,
+      avoid_traffic: avoidTraffic,
+      max_extra_minutes: maxExtraMinutes,
+    }
     try {
       prefs = await updatePrefs(prefs)
       scheduleSavedSync()
