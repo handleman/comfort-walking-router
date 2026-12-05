@@ -13,7 +13,7 @@
   Apply builds with the 042 overlay and returns to preview; no endpoints saves
   and returns; failure stays with the error. Cover in `frontend/e2e/preferences.spec.ts`
   and a Vitest component/state test.
-- [ ] T3 (AC-3): **Alternative route selection API.** Add
+- [x] T3 (AC-3): **Alternative route selection API.** Add
   `max_extra_minutes` to `app/main.py`/`contracts/route.json`; request up to two
   Mapbox alternatives, score all candidates in parallel under one 10 s budget,
   choose most-comfortable-within-fastest+N with fastest fallback, return

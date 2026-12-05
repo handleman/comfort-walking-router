@@ -3,12 +3,13 @@ import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 # Bump when the cached response shape changes; old rows stay in SQLite but are
 # never read again (the 2026-11-08 contract change made old geometries invalid).
 # v3/v4 (2026-11-15): the explanation gained the OSM comfort line and then the
 # weather/auto-preference lines — an older row would hide them (and did, twice).
-CACHE_VERSION = "v6"
+CACHE_VERSION = "v7"
 
 
 def cache_file(name: str) -> str:
@@ -45,8 +46,11 @@ class Cache:
         preference: str | None,
         start_coords: tuple[float, float] | None = None,
         end_coords: tuple[float, float] | None = None,
+        variant: tuple[object, ...] = (),
     ) -> str:
         key = f"{CACHE_VERSION}|{start}|{end}|{preference or ''}"
+        if variant:
+            key = f"{key}|{':'.join(str(part) for part in variant)}"
         if start_coords is not None and end_coords is not None:
             # Rounded coords keep float noise from fragmenting the cache (AC-5).
             rounded_start = (round(start_coords[0], 5), round(start_coords[1], 5))
@@ -56,13 +60,14 @@ class Cache:
 
     def get(
         self,
-        key: tuple[str, str, str | None, tuple[float, float] | None, tuple[float, float] | None],
+        key: tuple[Any, ...],
     ) -> dict | None:
         # Legacy callers pass 3-tuple keys without coords; tolerate both shapes.
         start, end, preference = key[0], key[1], key[2]
         start_coords = key[3] if len(key) > 3 else None
         end_coords = key[4] if len(key) > 4 else None
-        db_key = self._make_key(start, end, preference, start_coords, end_coords)
+        variant = tuple(key[5:]) if len(key) > 5 else ()
+        db_key = self._make_key(start, end, preference, start_coords, end_coords, variant)
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.execute("SELECT value FROM route_cache WHERE key = ?", (db_key,))
             row = cursor.fetchone()
@@ -72,14 +77,15 @@ class Cache:
 
     def set(
         self,
-        key: tuple[str, str, str | None, tuple[float, float] | None, tuple[float, float] | None],
+        key: tuple[Any, ...],
         value: dict,
     ) -> None:
         # Legacy callers pass 3-tuple keys without coords; tolerate both shapes.
         start, end, preference = key[0], key[1], key[2]
         start_coords = key[3] if len(key) > 3 else None
         end_coords = key[4] if len(key) > 4 else None
-        db_key = self._make_key(start, end, preference, start_coords, end_coords)
+        variant = tuple(key[5:]) if len(key) > 5 else ()
+        db_key = self._make_key(start, end, preference, start_coords, end_coords, variant)
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO route_cache (key, value) VALUES (?, ?)",

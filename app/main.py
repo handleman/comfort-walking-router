@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from datetime import UTC, datetime
@@ -91,6 +92,9 @@ class RouteRequest(BaseModel):
     preference: Literal["hot", "cloudy", "balanced"] | None = None
     prefer_lit: bool = Field(default=False)
     avoid_traffic: bool = Field(default=False)
+    # 046: 0 keeps today's single-route behaviour; 5/10/15 request alternatives
+    # and choose the most comfortable within the budget.
+    max_extra_minutes: Literal[0, 5, 10, 15] = 0
 
 
 class Waypoint(BaseModel):
@@ -114,6 +118,10 @@ class RouteResponse(BaseModel):
     applied_preference: str | None = None
     preference_source: Literal["auto", "manual"] | None = None
     weather: dict[str, Any] | None = None
+    # 046 AC-3: the fastest candidate, for the preview comparison. Optional so
+    # an older client keeps working.
+    fastest_duration_s: float | None = None
+    fastest_distance_m: float | None = None
 
 
 @app.exception_handler(HTTPException)
@@ -145,8 +153,12 @@ def _route_id(
     preference: str | None,
     prefer_lit: bool = False,
     avoid_traffic: bool = False,
+    max_extra_minutes: int = 0,
 ) -> str:
-    key = f"{start}|{end}|{preference or ''}|{prefer_lit}|{avoid_traffic}"
+    key = (
+        f"{start}|{end}|{preference or ''}|{prefer_lit}|{avoid_traffic}"
+        f"|{max_extra_minutes}"
+    )
     return hashlib.sha1(key.encode(), usedforsecurity=False).hexdigest()[:12]
 
 
@@ -178,31 +190,46 @@ def _corridor_with_deadline(geometry: dict[str, Any]) -> dict[str, Any] | None:
         executor.shutdown(wait=False, cancel_futures=True)
 
 
-def _build_response(
+def _corridors_with_deadline(
+    features: list[dict[str, Any]],
+) -> list[dict[str, Any] | None]:
+    """Score up to three alternatives under one shared 10 s corridor budget."""
+    if len(features) <= 1:
+        return [
+            _corridor_with_deadline(features[0]["geometry"]) if features else None
+        ]
+    executor = ThreadPoolExecutor(max_workers=len(features))
+    futures = [
+        executor.submit(comfort.corridor_data, feature["geometry"])
+        for feature in features
+    ]
+    deadline = time.monotonic() + CORRIDOR_JOIN_BUDGET_SECONDS
+    out: list[dict[str, Any] | None] = []
+    try:
+        for future in futures:
+            remaining = max(0.05, deadline - time.monotonic())
+            try:
+                out.append(future.result(timeout=remaining))
+            except FutureTimeoutError:
+                out.append(None)
+            except Exception:  # noqa: BLE001 - a corridor defect is a data gap
+                out.append(None)
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
+    return out
+
+
+def _score_feature(
     body: RouteRequest,
-    start: tuple[float, float],
-    end: tuple[float, float],
-    route: dict[str, Any],
-    applied_preference: str | None = None,
-    preference_source: Literal["auto", "manual"] | None = None,
-    weather: dict[str, Any] | None = None,
-) -> RouteResponse:
-    feature = route["features"][0]
+    feature: dict[str, Any],
+    corridor: dict[str, Any] | None,
+    applied_preference: str | None,
+) -> dict[str, Any]:
+    """Score one candidate exactly the way the single-route path did."""
     geometry = feature["geometry"]
     distance_m = float(feature["properties"]["distance"])
     duration_s = float(feature["properties"]["duration"])
-    # 041 AC-1: `balanced` is a valid shade value with no note of its own, so
-    # the lookup falls back to BALANCED_NOTE instead of raising a KeyError.
-    preference_note = (
-        PREFERENCE_NOTES.get(body.preference, BALANCED_NOTE)
-        if body.preference
-        else BALANCED_NOTE
-    )
-    props = feature.get("properties", {})
-    # 001 AC-2: real OSM corridor factors (best effort). Nothing downstream is
-    # rejected when Overpass is unavailable; the explanation says so instead of
-    # naming factors the route never had.
-    corridor = _corridor_with_deadline(geometry)
+    props = dict(feature.get("properties", {}))
     comfort_data = corridor["factors"] if corridor else None
     if comfort_data:
         props = {**props, **comfort_data}
@@ -214,17 +241,104 @@ def _build_response(
         preference=applied_preference or body.preference or "balanced",
     )
     if profile:
-        # 028 AC-1: the number is the picture's mean, by construction.
         comfort_score = round(comfort.weighted_score(profile), 1)
     else:
-        # No OSM corridor: fall back to the weather/tag score, and the
-        # explanation says the profile is unavailable (AC-3).
         comfort_score = score_comfort(
             props,
             body.preference or "balanced",
             prefer_lit=body.prefer_lit,
             avoid_traffic=body.avoid_traffic,
         )
+    return {
+        "feature": feature,
+        "geometry": geometry,
+        "distance_m": distance_m,
+        "duration_s": duration_s,
+        "props": props,
+        "profile": profile,
+        "comfort_score": comfort_score,
+        "comfort_data": comfort_data,
+        "corridor": corridor,
+    }
+
+
+def _choose_route(
+    body: RouteRequest,
+    route: dict[str, Any],
+    applied_preference: str | None,
+) -> tuple[dict[str, Any], dict[str, Any], str]:
+    """Pick the most comfortable candidate within fastest + max_extra_minutes."""
+    features = [
+        feature
+        for feature in (route.get("features") or [])
+        if feature.get("geometry") and feature.get("properties")
+    ][:3]
+    if not features:
+        raise KeyError("features")
+    corridors = _corridors_with_deadline(features)
+    candidates = [
+        _score_feature(body, feature, corridor, applied_preference)
+        for feature, corridor in zip(features, corridors, strict=False)
+    ]
+    fastest = min(
+        candidates, key=lambda candidate: (candidate["duration_s"], candidate["distance_m"])
+    )
+    chosen = candidates[0]
+    detour = ""
+    if body.max_extra_minutes > 0 and len(candidates) > 1:
+        budget = fastest["duration_s"] + body.max_extra_minutes * 60 + 0.5
+        eligible = [
+            candidate
+            for candidate in candidates
+            if candidate["duration_s"] <= budget
+        ]
+        chosen = min(
+            eligible,
+            key=lambda candidate: (
+                -candidate["comfort_score"],
+                candidate["duration_s"],
+                candidate["distance_m"],
+            ),
+        )
+        if chosen is not fastest:
+            extra = max(1, round((chosen["duration_s"] - fastest["duration_s"]) / 60))
+            detour = (
+                f"Chose a {round(chosen['duration_s'] / 60)} min route "
+                f"({extra} min longer than the fastest "
+                f"{round(fastest['duration_s'] / 60)} min) for comfort."
+            )
+        else:
+            detour = (
+                f"No comfort detour fit the {body.max_extra_minutes} min budget; "
+                "using the fastest route."
+            )
+    return chosen, fastest, detour
+
+
+def _build_response(
+    body: RouteRequest,
+    start: tuple[float, float],
+    end: tuple[float, float],
+    route: dict[str, Any],
+    applied_preference: str | None = None,
+    preference_source: Literal["auto", "manual"] | None = None,
+    weather: dict[str, Any] | None = None,
+) -> RouteResponse:
+    chosen, fastest, detour = _choose_route(body, route, applied_preference)
+    geometry = chosen["geometry"]
+    distance_m = chosen["distance_m"]
+    duration_s = chosen["duration_s"]
+    # 041 AC-1: `balanced` is a valid shade value with no note of its own, so
+    # the lookup falls back to BALANCED_NOTE instead of raising a KeyError.
+    preference_note = (
+        PREFERENCE_NOTES.get(body.preference, BALANCED_NOTE)
+        if body.preference
+        else BALANCED_NOTE
+    )
+    props = chosen["props"]
+    profile = chosen["profile"]
+    comfort_score = chosen["comfort_score"]
+    comfort_data = chosen["comfort_data"]
 
     # Build explanation with applied factors
     explanation = [
@@ -232,6 +346,8 @@ def _build_response(
         preference_note,
         "Comfort factor: applied based on preference and route properties.",
     ]
+    if detour:
+        explanation.append(detour)
     if weather:
         # The weather is a factor of every score, whatever chose the preference,
         # so the explanation states it once (004 AC-2).
@@ -302,7 +418,14 @@ def _build_response(
             explanation.append("Traffic: no road class data")
     
     return RouteResponse(
-        id=_route_id(body.start, body.end, body.preference),
+        id=_route_id(
+            body.start,
+            body.end,
+            body.preference,
+            prefer_lit=body.prefer_lit,
+            avoid_traffic=body.avoid_traffic,
+            max_extra_minutes=body.max_extra_minutes,
+        ),
         name=f"{body.start} → {body.end}",
         description=f"Walking route from {body.start} to {body.end}",
         waypoints=[
@@ -320,6 +443,8 @@ def _build_response(
         applied_preference=applied_preference,
         preference_source=preference_source,
         weather=weather,
+        fastest_duration_s=fastest["duration_s"],
+        fastest_distance_m=fastest["distance_m"],
     )
 
 
@@ -407,6 +532,9 @@ def route(body: RouteRequest) -> RouteResponse:
         body.preference,
         body.start_coords,
         body.end_coords,
+        body.avoid_traffic,
+        body.prefer_lit,
+        body.max_extra_minutes,
     )
     cached = cache.get(cache_key)
     if cached is not None:
@@ -427,20 +555,36 @@ def route(body: RouteRequest) -> RouteResponse:
             end = body.end_coords
             if fixtures.route_fixtures_enabled():
                 raw_route = fixtures.recorded_route(
-                    start, end, preference=body.preference
+                    start,
+                    end,
+                    preference=body.preference,
+                    max_extra_minutes=body.max_extra_minutes,
                 )
             else:
-                raw_route = mapbox.route(start, end, preference=body.preference)
+                raw_route = mapbox.route(
+                    start,
+                    end,
+                    preference=body.preference,
+                    alternatives=2 if body.max_extra_minutes else None,
+                )
         elif fixtures.route_fixtures_enabled():
             start = fixtures.recorded_geocode(body.start)
             end = fixtures.recorded_geocode(body.end)
             raw_route = fixtures.recorded_route(
-                start, end, preference=body.preference
+                start,
+                end,
+                preference=body.preference,
+                max_extra_minutes=body.max_extra_minutes,
             )
         else:
             start = geocode_place(body.start)
             end = geocode_place(body.end)
-            raw_route = mapbox.route(start, end, preference=body.preference)
+            raw_route = mapbox.route(
+                start,
+                end,
+                preference=body.preference,
+                alternatives=2 if body.max_extra_minutes else None,
+            )
     except requests.RequestException as exc:
         raise HTTPException(
             status_code=504, detail="Upstream routing request failed"

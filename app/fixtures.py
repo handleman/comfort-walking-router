@@ -56,6 +56,8 @@ def recorded_route(
     start: tuple[float, float],
     end: tuple[float, float],
     preference: str | None = None,
+    *,
+    max_extra_minutes: int = 0,
 ) -> dict:
     """Return a FeatureCollection for ``start`` -> ``end`` built from both points.
 
@@ -63,19 +65,40 @@ def recorded_route(
     route at the wrong place and walk-mode placed its marker off the map.
     """
     distance = _haversine_m(start, end)
-    return {
-        "type": "FeatureCollection",
-        "features": [
+    direct = {
+        "type": "Feature",
+        "properties": {"distance": round(distance, 1), "duration": round(distance / 1.4, 1)},
+        "geometry": {
+            "type": "LineString",
+            "coordinates": [[start[1], start[0]], [end[1], end[0]]],
+        },
+    }
+    features = [direct]
+    if max_extra_minutes > 0:
+        # A deterministic detour for the extra-time scenarios: same endpoints,
+        # a midpoint offset, a slightly longer distance and a small time cost.
+        mid_lat = (start[0] + end[0]) / 2 + (end[1] - start[1]) * 0.08
+        mid_lng = (start[1] + end[1]) / 2 + (start[0] - end[0]) * 0.08
+        via = (mid_lat, mid_lng)
+        detour_distance = _haversine_m(start, via) + _haversine_m(via, end)
+        features.append(
             {
                 "type": "Feature",
-                "properties": {"distance": round(distance, 1), "duration": round(distance / 1.4, 1)},
+                "properties": {
+                    "distance": round(detour_distance, 1),
+                    "duration": round(detour_distance / 1.4 + 90, 1),
+                },
                 "geometry": {
                     "type": "LineString",
-                    "coordinates": [[start[1], start[0]], [end[1], end[0]]],
+                    "coordinates": [
+                        [start[1], start[0]],
+                        [via[1], via[0]],
+                        [end[1], end[0]],
+                    ],
                 },
             }
-        ],
-    }
+        )
+    return {"type": "FeatureCollection", "features": features}
 
 
 # Recorded Overpass results: list of GeoJSON feature dicts (POIs along the route).

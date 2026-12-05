@@ -47,7 +47,7 @@ def client(
     monkeypatch.setattr(
         main.mapbox,
         "route",
-        lambda start, end, preference=None: FAKE_ROUTE,
+        lambda start, end, preference=None, **_: FAKE_ROUTE,
     )
     with TestClient(main.app) as test_client:
         yield test_client

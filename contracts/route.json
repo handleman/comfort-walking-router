@@ -55,6 +55,16 @@
       "type": "number",
       "minimum": 0
     },
+    "fastest_duration_s": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Fastest candidate duration, for the 046 detour comparison"
+    },
+    "fastest_distance_m": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Fastest candidate distance, for the 046 detour comparison"
+    },
     "applied_preference": {
       "type": "string",
       "description": "Preference actually applied to this route"
@@ -116,7 +126,8 @@
           "maxItems": 2,
           "description": "Optional end as [lat, lng]"
         },
-        "preference": {"enum": ["hot", "cloudy", null], "default": null},
+        "preference": {"enum": ["hot", "cloudy", "balanced", null], "default": null},
+        "max_extra_minutes": {"enum": [0, 5, 10, 15], "default": 0},
         "prefer_lit": {"type": "boolean", "default": false},
         "avoid_traffic": {"type": "boolean", "default": false}
       },

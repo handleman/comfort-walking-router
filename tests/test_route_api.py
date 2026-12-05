@@ -39,7 +39,7 @@ def client(
     monkeypatch.setattr(
         main.mapbox,
         "route",
-        lambda start, end, preference=None: FAKE_ROUTE,
+        lambda start, end, preference=None, **_: FAKE_ROUTE,
     )
     with TestClient(main.app) as test_client:
         yield test_client
@@ -84,7 +84,7 @@ def test_different_coords_produce_separate_cache_entries(
 ) -> None:
     calls: list[tuple[float, float]] = []
 
-    def counting_route(start, end, preference=None):
+    def counting_route(start, end, preference=None, **_):
         calls.append((start[0], start[1]))
         return FAKE_ROUTE
 
@@ -161,3 +161,45 @@ def test_explanation_lists_applied_factors(client: TestClient) -> None:
     assert "sun factor" in cloudy_explanation.lower()
     assert "shade factor" in cloudy_explanation.lower()
 
+
+
+def test_max_extra_minutes_returns_the_fastest_fields(client: TestClient) -> None:
+    response = client.post(
+        "/route",
+        json={
+            "start": "Start",
+            "end": "End",
+            "preference": "hot",
+            "max_extra_minutes": 5,
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["fastest_duration_s"] == 900.0
+    assert body["fastest_distance_m"] == 1234.5
+
+
+def test_max_extra_minutes_is_part_of_the_cache_key(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[int] = []
+
+    def counting_route(start, end, preference=None, **_):
+        calls.append(1)
+        return FAKE_ROUTE
+
+    monkeypatch.setattr(main.mapbox, "route", counting_route)
+    for extra in (0, 5):
+        response = client.post(
+            "/route",
+            json={
+                "start": "Start",
+                "end": "End",
+                "preference": "hot",
+                "max_extra_minutes": extra,
+            },
+        )
+        assert response.status_code == 200
+
+    assert len(calls) == 2

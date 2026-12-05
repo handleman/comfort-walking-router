@@ -101,7 +101,7 @@ def client(
     monkeypatch.setattr(
         main.mapbox,
         "route",
-        lambda start, end, preference=None: FAKE_ROUTE,
+        lambda start, end, preference=None, **_: FAKE_ROUTE,
     )
     monkeypatch.setattr(main, "WeatherCache", FakeWeatherCache)
     monkeypatch.setattr(main, "auto_preference", _fake_auto_preference)

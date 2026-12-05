@@ -43,6 +43,7 @@ def client_and_calls(
         start: tuple[float, float],
         end: tuple[float, float],
         preference: str | None = None,
+        **_,
     ) -> dict[str, Any]:
         calls.append(start)
         return FAKE_ROUTE

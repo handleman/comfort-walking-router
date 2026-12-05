@@ -44,7 +44,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
         lambda place: (48.13, 11.57) if place == "Start" else (48.14, 11.58),
     )
     monkeypatch.setattr(
-        main.mapbox, "route", lambda start, end, preference=None: FAKE_ROUTE
+        main.mapbox, "route", lambda start, end, preference=None, **_: FAKE_ROUTE
     )
     with TestClient(main.app) as test_client:
         yield test_client
