@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-05 (factory v0.9.2: full task briefs)
+- **handleman-hq v0.9.2 pinned** (069 full task briefs). `parse_tasks_md` now
+  carries the headline plus every indented continuation line, while
+  `done.task_hash` hashes only the headline. The queue's prompt, delta guard,
+  allowlist and budget profile see the full brief; every historical ledger entry
+  keeps its hash, so no done task reopens. App: `make swarm-test`/`spec-check`
+  green and **0 open tasks** under the new parser.
+
 ## 2026-12-05 (046: mobile drawer preferences, extra-time routing)
 - **One drawer, two states.** The mobile preferences are no longer a separate
   modal: the 604px "Walk your way" state and the 360px "Your kind of walk"
