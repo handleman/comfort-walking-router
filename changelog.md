@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-05 (factory v0.9.3: autonomous completion)
+- **handleman-hq v0.9.3 pinned.** A green per-task cap now runs a verify-only
+  audit automatically in the same queue invocation, a gate `124` is retried
+  once, and an implementer phase timeout escalates to the next v2 round instead
+  of stopping. `hq report` splits **hard rescue** (33%) from **verification**
+  (3), and readiness warns on oversized tasks.
+- App: `hq 0.9.3`, `make swarm-test`/preflight and `spec-check` green, **0 open
+  tasks**. The current ledger still has 37 historical `unspecified` reasons;
+  the coded split is the actionable one.
+
 ## 2026-12-05 (factory v0.9.2: full task briefs)
 - **handleman-hq v0.9.2 pinned** (069 full task briefs). `parse_tasks_md` now
   carries the headline plus every indented continuation line, while
