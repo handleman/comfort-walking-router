@@ -85,6 +85,7 @@
   } from './lib/savedRoutes'
   import type { Prefs, SavedRoute } from './lib/savedRoutes'
   import { getLastSyncAt, syncEnabled } from './lib/savedStore'
+  import type { PreferenceValues } from './lib/preferenceDraft'
 
   function formatArrivalTime(durationS: number): string {
     const arrival = new Date(Date.now() + durationS * 1000)
@@ -139,6 +140,10 @@
   let shadeManual = false
   let avoidTraffic = false
   let showPrefsSheet = false
+  // 046: the extra-time value is staged by BottomDrawer and committed by Apply.
+  // Its API field is added by T4; keeping 0 here preserves the current route
+  // contract while the full preference draft already has a single source.
+  let maxExtraMinutes: PreferenceValues['maxExtraMinutes'] = 0
   let showSavedWalks = false
   let showHowItWorks = false
   let savedError = ''
@@ -346,6 +351,13 @@
         }),
       })
       if (!response.ok) {
+        // A failed Apply/build must not leave the previous route displayed as
+        // though the staged preferences had been applied.
+        route = null
+        if (routeLayer) {
+          routeLayer.remove()
+          routeLayer = null
+        }
         let message = `Route planning failed (${response.status})`
         try {
           const data = await response.json()
@@ -362,6 +374,11 @@
       await tick()
       drawRoute()
     } catch (err) {
+      route = null
+      if (routeLayer) {
+        routeLayer.remove()
+        routeLayer = null
+      }
       error =
         err instanceof DOMException && err.name === 'AbortError'
           ? 'Route planning timed out. Please try again.'
@@ -557,6 +574,10 @@
         shadeManual = true
       }
       avoidTraffic = prefs.avoid_traffic
+      const extraMinutes = (prefs as Prefs & { max_extra_minutes?: number }).max_extra_minutes
+      if (extraMinutes === 0 || extraMinutes === 5 || extraMinutes === 10 || extraMinutes === 15) {
+        maxExtraMinutes = extraMinutes
+      }
     } catch (err) {
       prefsError = err instanceof Error ? err.message : String(err)
     }
@@ -685,11 +706,15 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && (showSavedWalks || showHowItWorks || showPrefsSheet)) {
+    if (e.key === 'Escape' && showPrefsSheet) {
+      e.preventDefault()
+      closeMobilePreferences()
+      return
+    }
+    if (e.key === 'Escape' && (showSavedWalks || showHowItWorks)) {
       e.preventDefault()
       showSavedWalks = false
       showHowItWorks = false
-      showPrefsSheet = false
       return
     }
     if (e.key === 'Escape' && activePick) {
@@ -1115,22 +1140,61 @@
     replanIfReady()
   }
 
-  // 041 T5: the mobile sheet stages its choices locally and commits them on
-  // "Apply preferences" (save, close, re-plan) — unlike the desktop panel,
-  // which applies each change immediately.
-  function handleSheetShade(event: CustomEvent<'hot' | 'cloudy' | 'balanced'>) {
-    shade = event.detail
-    shadeManual = true
+  function openMobilePreferences() {
+    error = ''
+    showPrefsSheet = true
+    drawerOpen = true
   }
 
-  function handleSheetQuieter(event: CustomEvent<boolean>) {
-    avoidTraffic = event.detail
-  }
-
-  function handlePrefsSheetApply() {
+  // X and Escape both discard the component-local draft. No applied preference
+  // is touched here; reopening therefore starts from the last committed values.
+  function closeMobilePreferences() {
     showPrefsSheet = false
-    void persistComfort()
-    replanIfReady()
+    drawerOpen = true
+  }
+
+  async function handlePrefsSheetApply(event: CustomEvent<PreferenceValues>) {
+    const draft = event.detail
+    shade = draft.preference
+    shadeManual = true
+    avoidTraffic = draft.avoidTraffic
+    maxExtraMinutes = draft.maxExtraMinutes
+    prefsError = ''
+
+    // Saving is part of Apply for both the builder and an existing route.
+    await persistComfort()
+    if (prefsError) {
+      error = prefsError
+      return
+    }
+
+    // No endpoints: save and return to the existing no-route builder, without
+    // the full-screen route-loading overlay or a request.
+    if (awaitingBuild || !route) {
+      showPrefsSheet = false
+
+      drawerOpen = true
+      return
+    }
+    if (!startCoords || !endCoords) {
+      showPrefsSheet = false
+      return
+    }
+
+    // Match the 042 build path: overlay first, request second, preview only
+    // after success. On failure the drawer stays in preferences with `error`.
+    building = true
+    error = ''
+    suppressAutoOpen = true
+    try {
+      await planRoute()
+      if (error) return
+      showPrefsSheet = false
+      drawerOpen = true
+      suppressAutoOpen = false
+    } finally {
+      building = false
+    }
   }
 
   function handleComfortReset() {
@@ -1465,16 +1529,15 @@
       {building}
       mode={showPrefsSheet ? 'preferences' : 'preview'}
       preference={shade}
+      {maxExtraMinutes}
       weather={route
         ? {
             temperature: route.weather.temperature,
             cloudCover: route.weather.cloudCover ?? route.weather.cloud_cover ?? 0,
           }
         : null}
-      on:edit={() => (showPrefsSheet = true)}
-      on:close={() => (showPrefsSheet = false)}
-      on:shade={handleSheetShade}
-      on:quieter={handleSheetQuieter}
+      on:edit={openMobilePreferences}
+      on:close={closeMobilePreferences}
       on:apply={handlePrefsSheetApply}
       on:build={handleBuildRoute}
       on:start={() => startWalk(walkRoute, route?.comfort_profile ?? [])}

@@ -118,6 +118,111 @@ test('mobile preferences and preview share one animated drawer without a scrim',
   await expect(page.locator('.prefs-scrim')).toHaveCount(0)
 })
 
+test('mobile preferences stage both shade directions and commit them on Apply', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.goto('/')
+  await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
+
+  const drawer = page.getByTestId('drawer')
+  const routeRequests = countRequestsMatching(page, '/route')
+  await page.getByTestId('prefs-edit').click()
+  const sheet = page.getByTestId('prefs-sheet')
+
+  await sheet.getByTestId('shade-more').click()
+  await expect(sheet.getByTestId('shade-more')).toHaveAttribute('aria-pressed', 'true')
+  await expect(sheet.getByTestId('shade-balanced')).toHaveAttribute('aria-pressed', 'false')
+  expect(routeRequests()).toBe(0)
+
+  await sheet.getByTestId('shade-more-sun').click()
+  await expect(sheet.getByTestId('shade-more-sun')).toHaveAttribute('aria-pressed', 'true')
+  await expect(sheet.getByTestId('shade-more')).toHaveAttribute('aria-pressed', 'false')
+  await sheet.getByTestId('quieter-toggle').click()
+  await expect(sheet.getByTestId('quieter-toggle')).toHaveAttribute('aria-checked', 'true')
+  await expect(sheet.getByTestId('extra-time-value')).toHaveText('No detour')
+  expect(routeRequests()).toBe(0)
+
+  await sheet.getByTestId('prefs-apply').click()
+  await expect(drawer).toHaveAttribute('data-mode', 'preview')
+  await expect(drawer.locator('.prefs-text')).toContainText('More sun')
+  expect(routeRequests()).toBe(1)
+})
+
+test('X, Escape and the handle discard staged mobile preferences', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.goto('/')
+  await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
+
+  const sheet = page.getByTestId('prefs-sheet')
+  const routeRequests = countRequestsMatching(page, '/route')
+
+  await page.getByTestId('prefs-edit').click()
+  const initialShade = await sheet.getByTestId('shade-more').getAttribute('aria-pressed')
+  const initialSun = await sheet.getByTestId('shade-more-sun').getAttribute('aria-pressed')
+  const initialQuieter = await sheet.getByTestId('quieter-toggle').getAttribute('aria-checked')
+
+  await sheet.getByTestId('shade-more').click()
+  await sheet.getByTestId('quieter-toggle').click()
+  await page.getByTestId('prefs-close').click()
+  await page.getByTestId('prefs-edit').click()
+  await expect(sheet.getByTestId('shade-more')).toHaveAttribute(
+    'aria-pressed',
+    initialShade ?? 'false',
+  )
+  await expect(sheet.getByTestId('quieter-toggle')).toHaveAttribute(
+    'aria-checked',
+    initialQuieter ?? 'false',
+  )
+
+  await sheet.getByTestId('shade-more-sun').click()
+  await page.keyboard.press('Escape')
+  await page.getByTestId('prefs-edit').click()
+  await expect(sheet.getByTestId('shade-more-sun')).toHaveAttribute(
+    'aria-pressed',
+    initialSun ?? 'false',
+  )
+
+  await sheet.getByTestId('shade-more').click()
+  await page.getByTestId('drawer-handle').click()
+  await expect(page.getByTestId('drawer')).toHaveAttribute('data-mode', 'preview')
+  await expect(page.getByTestId('drawer')).toHaveAttribute('data-open', 'true')
+  await page.getByTestId('prefs-edit').click()
+  await expect(sheet.getByTestId('shade-more')).toHaveAttribute(
+    'aria-pressed',
+    initialShade ?? 'false',
+  )
+  expect(routeRequests()).toBe(0)
+})
+
+test('a failed preference build stays open with its error', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.goto('/')
+  await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
+
+  await page.route('**/route', async (route) => {
+    await route.fulfill({
+      status: 500,
+      contentType: 'application/json',
+      body: '{"message":"Try again"}',
+    })
+  })
+  await page.getByTestId('prefs-edit').click()
+  await page.getByTestId('shade-more').click()
+  await page.getByTestId('prefs-apply').click()
+
+  await expect(page.getByTestId('drawer')).toHaveAttribute('data-mode', 'preferences')
+  await expect(page.getByTestId('preferences-error')).toHaveText('Try again')
+  await expect(page.getByTestId('prefs-sheet')).toBeVisible()
+  await expect(page.getByTestId('route-loading')).toHaveCount(0)
+})
+
 test('mobile drawer height and state changes are instant with reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })

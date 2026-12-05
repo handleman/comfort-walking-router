@@ -10,6 +10,14 @@
   import RouteCard from './RouteCard.svelte'
   import { stop, walkMode } from '../walkMode'
   import type { ComfortProfileSegment } from '../map/comfortBands'
+  import {
+    EXTRA_WALKING_TIME_STOPS,
+    createPreferenceDraft,
+    extraWalkingMinutes,
+    type ExtraWalkingMinutes,
+    type PreferenceValues,
+    type ShadePreference,
+  } from '../preferenceDraft'
 
   // Structural subset of App.svelte's Route: everything the shared RouteCard
   // renders. App's full Route satisfies it.
@@ -44,7 +52,7 @@
   export let error = ''
   /** 043 T1 (AC-1): false without a database — hide every Saved control. */
   export let savedAvailable = true
-  /** False while the picked destination has no buildable coordinates. */
+  /** Apply builds only with both endpoints; the no-route builder just saves. */
   export let canBuild = true
   /** Map-picked destination shown in the no-route builder. */
   export let destinationLabel = ''
@@ -52,20 +60,29 @@
   export let building = false
   /** The two states share this drawer; preferences is not a second dialog. */
   export let mode: 'preview' | 'preferences' = 'preview'
-  export let preference: 'hot' | 'cloudy' | 'balanced' = 'balanced'
+  export let preference: ShadePreference = 'balanced'
+  export let maxExtraMinutes: ExtraWalkingMinutes = 0
   export let weather: { temperature: number; cloudCover: number } | null = null
 
   const dispatch = createEventDispatcher<{
     edit: null
     close: null
-    apply: null
-    shade: 'hot' | 'cloudy' | 'balanced'
-    quieter: boolean
+    /** Apply owns the complete draft, so persistence and routing commit once. */
+    apply: PreferenceValues
     start: null
     save: null
     saved: null
     build: null
   }>()
+
+  // A separate draft is essential: clicks only change the controls until Apply.
+  // Reopen, X, Escape and the handle all reset it from the committed values.
+  let draft = createPreferenceDraft({ preference, avoidTraffic, maxExtraMinutes })
+  let previousMode = mode
+  $: if (mode !== previousMode) {
+    previousMode = mode
+    draft = createPreferenceDraft({ preference, avoidTraffic, maxExtraMinutes })
+  }
 
   // Keep a height transition measurable even before the browser has painted
   // the next state; reduced-motion still removes the transition entirely.
@@ -87,9 +104,24 @@
   }
 
   function applyPreferences(): void {
-    mode = 'preview'
-    open = true
-    dispatch('apply')
+    // App switches back only after a successful build (or immediately when
+    // there is no route). Keeping this mode here preserves failures + error.
+    dispatch('apply', createPreferenceDraft(draft))
+  }
+
+  function selectShade(value: ShadePreference): void {
+    draft = { ...draft, preference: value }
+  }
+
+  function toggleQuieter(): void {
+    draft = { ...draft, avoidTraffic: !draft.avoidTraffic }
+  }
+
+  function setExtraTime(event: Event): void {
+    const stopIndex = Number((event.currentTarget as HTMLInputElement).value)
+    const minutes = EXTRA_WALKING_TIME_STOPS[stopIndex]
+    if (minutes === undefined) return
+    draft = { ...draft, maxExtraMinutes: extraWalkingMinutes(minutes) }
   }
 
   // Auto-open once a walk result exists, unless App parked it for a build;
@@ -218,10 +250,10 @@
             <button
               type="button"
               class="shade-option"
-              class:active={preference === 'hot'}
+              class:active={draft.preference === 'hot'}
               data-testid="shade-more"
-              aria-pressed={preference === 'hot'}
-              on:click={() => dispatch('shade', 'hot')}
+              aria-pressed={draft.preference === 'hot'}
+              on:click={() => selectShade('hot')}
             >
               <span class="shade-icon" aria-hidden="true"
                 ><svg viewBox="0 0 24 24" fill="currentColor"><path d={PARK_PATH} /></svg></span
@@ -231,10 +263,10 @@
             <button
               type="button"
               class="shade-option"
-              class:active={preference === 'balanced'}
+              class:active={draft.preference === 'balanced'}
               data-testid="shade-balanced"
-              aria-pressed={preference === 'balanced'}
-              on:click={() => dispatch('shade', 'balanced')}
+              aria-pressed={draft.preference === 'balanced'}
+              on:click={() => selectShade('balanced')}
             >
               <span class="shade-icon" aria-hidden="true"
                 ><svg viewBox="0 0 24 24" fill="currentColor"><path d={CLOUD_PATH} /></svg></span
@@ -244,10 +276,10 @@
             <button
               type="button"
               class="shade-option"
-              class:active={preference === 'cloudy'}
+              class:active={draft.preference === 'cloudy'}
               data-testid="shade-more-sun"
-              aria-pressed={preference === 'cloudy'}
-              on:click={() => dispatch('shade', 'cloudy')}
+              aria-pressed={draft.preference === 'cloudy'}
+              on:click={() => selectShade('cloudy')}
             >
               <span class="shade-icon" aria-hidden="true"
                 ><svg viewBox="0 0 24 24" fill="currentColor"><path d={SUN_PATH} /></svg></span
@@ -260,10 +292,11 @@
           <button
             type="button"
             class="quieter-row"
-            class:active={avoidTraffic}
+            class:active={draft.avoidTraffic}
             data-testid="quieter-toggle"
-            aria-pressed={avoidTraffic}
-            on:click={() => dispatch('quieter', !avoidTraffic)}
+            role="switch"
+            aria-checked={draft.avoidTraffic}
+            on:click={toggleQuieter}
           >
             <span class="quieter-copy">
               <span class="quieter-title">Quieter streets</span>
@@ -272,10 +305,40 @@
             <span class="quieter-switch" aria-hidden="true"></span>
           </button>
 
+          <div class="extra-time">
+            <div class="extra-time-heading">
+              <label for="extra-walking-time">Extra walking time</label>
+              <output for="extra-walking-time" data-testid="extra-time-value">
+                {draft.maxExtraMinutes === 0 ? 'No detour' : `Up to ${draft.maxExtraMinutes} min`}
+              </output>
+            </div>
+            <input
+              id="extra-walking-time"
+              data-testid="extra-time-slider"
+              type="range"
+              min="0"
+              max="3"
+              step="1"
+              value={EXTRA_WALKING_TIME_STOPS.indexOf(draft.maxExtraMinutes)}
+              aria-valuetext={draft.maxExtraMinutes === 0
+                ? 'No detour'
+                : `Up to ${draft.maxExtraMinutes} minutes`}
+              on:input={setExtraTime}
+            />
+            <div class="extra-time-stops" aria-hidden="true">
+              <span>0</span><span>5</span><span>10</span><span>15 min</span>
+            </div>
+          </div>
+
+          {#if error}
+            <p class="preferences-error" role="alert" data-testid="preferences-error">{error}</p>
+          {/if}
+
           <button
             type="button"
             class="prefs-apply"
             data-testid="prefs-apply"
+            disabled={building}
             on:click={applyPreferences}
           >
             <span class="prefs-apply-icon" aria-hidden="true"
@@ -706,6 +769,47 @@
     transform: translateX(18px);
   }
 
+  .extra-time {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .extra-time-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--cwr-ink, #1b2d24);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .extra-time-heading output {
+    color: var(--cwr-brand, #17765c);
+    font-size: 12px;
+  }
+
+  .extra-time input {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--cwr-brand, #17765c);
+    cursor: pointer;
+  }
+
+  .extra-time-stops {
+    display: flex;
+    justify-content: space-between;
+    color: #738078;
+    font-size: 11px;
+  }
+
+  .preferences-error {
+    margin: 0;
+    color: #a53232;
+    font-size: 12px;
+  }
+
   .prefs-apply {
     display: inline-flex;
     align-items: center;
@@ -729,9 +833,15 @@
     height: 20px;
   }
 
+  .prefs-apply:disabled {
+    cursor: wait;
+    opacity: 0.7;
+  }
+
   .prefs-close:focus-visible,
   .shade-option:focus-visible,
   .quieter-row:focus-visible,
+  .extra-time input:focus-visible,
   .prefs-apply:focus-visible {
     outline: 2px solid #2f7d4f;
     outline-offset: 2px;

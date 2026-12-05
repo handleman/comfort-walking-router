@@ -6,7 +6,7 @@
   reduced-motion guard, mobile only, and the existing `data-testid`s retained.
   Open from `prefs-edit`; Apply returns to preview. Verify with
   `frontend/e2e/preferences.spec.ts` and `npm --prefix frontend run check`.
-- [ ] T2 (AC-2): **Interactive preferences and staging.** Move weather, Sun &
+- [x] T2 (AC-2): **Interactive preferences and staging.** Move weather, Sun &
   shade, Quieter streets and the new Extra walking time slider
   (0/5/10/15, default 0) into the drawer; fix both More shade and More sun so
   selection changes, stage values until Apply, and discard on X/Escape/handle.
