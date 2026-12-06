@@ -89,6 +89,98 @@ test('repeating an identical route query renders the cached result without a sec
   expect(routeRequestCount()).toBe(1)
 })
 
+test('Apply resolves typed destination text, replans once and returns to preview', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  const resolved = { lat: 48.171, lng: 11.612 }
+  await page.route('**/geocode?**', async (route) => {
+    const query = new URL(route.request().url()).searchParams.get('q') ?? ''
+    await route.fulfill({
+      json: {
+        suggestions:
+          query === 'Angerlohe'
+            ? [
+                {
+                  id: 'typed-destination',
+                  label: 'Angerlohe park',
+                  value: 'Angerlohe park',
+                  ...resolved,
+                  type: 'place',
+                },
+              ]
+            : [],
+      },
+    })
+  })
+  let routeRequests = 0
+  let routeBody: Record<string, unknown> | null = null
+  await page.route('**/route', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue()
+      return
+    }
+    routeRequests += 1
+    routeBody = route.request().postDataJSON() as Record<string, unknown>
+    await route.continue()
+  })
+  await page.goto('/')
+  await expect(page.locator('input[placeholder="e.g. Marienplatz, Munich"]')).not.toHaveValue('')
+
+  const drawer = page.getByTestId('drawer')
+  if ((await drawer.getAttribute('data-open')) === 'false') {
+    await page.getByTestId('drawer-handle').click()
+  }
+  await page.getByTestId('prefs-edit').click()
+  await expect(drawer).toHaveAttribute('data-mode', 'preferences')
+  // Change the destination while the sheet is open; no suggestion is chosen.
+  await page.locator('input[placeholder="e.g. Englischer Garten"]').fill('Angerlohe')
+  expect(routeRequests).toBe(0)
+
+  await page.getByTestId('prefs-apply').click()
+  await expect(drawer).toHaveAttribute('data-mode', 'preview')
+  await expect(page.locator('section.route-summary')).toHaveCount(1)
+  await expect(drawer).toHaveAttribute('data-open', 'false')
+  expect(routeRequests).toBe(1)
+  const body = routeBody as unknown as Record<string, unknown> | null
+  expect(body).not.toBeNull()
+  expect(body?.end_coords).toEqual([resolved.lat, resolved.lng])
+  await page.waitForTimeout(350)
+  expect(routeRequests).toBe(1)
+})
+
+test('Apply leaves the sheet open with an inline error when typed text has no match', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.route('**/geocode?**', async (route) => {
+    await route.fulfill({ json: { suggestions: [] } })
+  })
+  const routeRequests = countRequestsMatching(page, '/route')
+  await page.goto('/')
+  await expect(page.locator('input[placeholder="e.g. Marienplatz, Munich"]')).not.toHaveValue('')
+
+  const drawer = page.getByTestId('drawer')
+  if ((await drawer.getAttribute('data-open')) === 'false') {
+    await page.getByTestId('drawer-handle').click()
+  }
+  await page.getByTestId('prefs-edit').click()
+  await page.locator('input[placeholder="e.g. Englischer Garten"]').fill('No such park')
+  await page.getByTestId('prefs-apply').click()
+
+  await expect(drawer).toHaveAttribute('data-mode', 'preferences')
+  await expect(page.getByTestId('preferences-error')).toHaveText(
+    'Choose a destination from the list',
+  )
+  await expect(page.getByTestId('prefs-sheet')).toBeVisible()
+  await expect(page.getByTestId('route-loading')).toHaveCount(0)
+  expect(routeRequests()).toBe(0)
+})
+
 test('mobile preferences and preview share one animated drawer without a scrim', async ({
   page,
 }) => {

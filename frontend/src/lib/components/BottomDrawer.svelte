@@ -135,6 +135,10 @@
       closePreferences()
       return
     }
+    // Auto-open may stay latched off after Build/Apply, but the handle is an
+    // explicit request to inspect the preview. Clear the latch here rather
+    // than making every later route silently reopen the drawer.
+    if (!open && suppressAutoOpen) suppressAutoOpen = false
     open = !open
   }
 
@@ -1041,8 +1045,9 @@
   }
 
   .build-route:disabled {
-    opacity: 0.6;
-    cursor: default;
+    opacity: 0.45;
+    background: var(--cwr-muted, #63756a);
+    cursor: not-allowed;
   }
 
   .save-route {

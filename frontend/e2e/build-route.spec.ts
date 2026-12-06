@@ -15,6 +15,17 @@ const ORIGIN = { lat: 53.88672, lng: 27.51741 }
 const DESTINATION = { lat: 53.891, lng: 27.52298 }
 
 const START_INPUT = 'input[placeholder="e.g. Marienplatz, Munich"]'
+const END_INPUT = 'input[placeholder="e.g. Englischer Garten"]'
+
+const TYPED_DESTINATION = {
+  id: 'typed-place',
+  label: 'Angerlohe park',
+  value: 'Angerlohe park',
+  lat: 53.897,
+  lng: 27.531,
+  type: 'place',
+  attribution: '© Mapbox',
+}
 
 async function reverse(page: Page, route: import('@playwright/test').Route) {
   const url = new URL(route.request().url())
@@ -147,4 +158,90 @@ test('a 500 dismisses the overlay and reopens the builder with the error', async
   await expect(page.locator('[data-testid="drawer"]')).toHaveAttribute('data-open', 'true')
   await expect(page.locator('[data-testid="build-error"]')).toContainText('500')
   await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(0)
+})
+
+test('typed destination text resolves on Build and issues exactly one route request', async ({
+  page,
+}) => {
+  const geocodeQueries: string[] = []
+  await page.route('**/geocode?**', async (route) => {
+    const query = new URL(route.request().url()).searchParams.get('q') ?? ''
+    geocodeQueries.push(query)
+    await route.fulfill({
+      json: { suggestions: query === 'Angerlohe' ? [TYPED_DESTINATION] : [] },
+    })
+  })
+  let routeRequests = 0
+  let routeBody: Record<string, unknown> | null = null
+  await page.route('**/route', async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.continue()
+      return
+    }
+    routeRequests += 1
+    routeBody = route.request().postDataJSON() as Record<string, unknown>
+    await route.continue()
+  })
+
+  await page.goto('/')
+  await expect(page.locator(START_INPUT)).not.toHaveValue('')
+  // Deliberately do not click a suggestion. Build owns this resolution.
+  await page.getByRole('button', { name: 'Pick end on map' }).click()
+  await page.evaluate(({ lat, lng }) => {
+    const map = (
+      window as unknown as { __map?: { fire: (event: string, payload: unknown) => void } }
+    ).__map
+    if (!map) throw new Error('fixtures map hook is not available')
+    map.fire('click', { latlng: { lat, lng } })
+  }, DESTINATION)
+  await expect(page.getByTestId('route-builder')).toBeVisible()
+  await page.locator(END_INPUT).fill('Angerlohe')
+  expect(routeRequests).toBe(0)
+
+  await expect(page.getByTestId('build-route')).toBeEnabled()
+  await expect(page.getByTestId('build-route')).toHaveCSS('background-color', 'rgb(23, 118, 92)')
+  await page.getByTestId('build-route').click()
+  await expect(page.locator('section.route-summary')).toHaveCount(1)
+  await expect(page.getByTestId('route-loading')).toHaveCount(0)
+  expect(routeRequests).toBe(1)
+  expect(routeBody).not.toBeNull()
+  const body = routeBody as unknown as Record<string, unknown>
+  expect(body.end_coords).toEqual([TYPED_DESTINATION.lat, TYPED_DESTINATION.lng])
+  expect(geocodeQueries).toContain('Angerlohe')
+  await page.waitForTimeout(350)
+  expect(routeRequests).toBe(1)
+})
+
+test('an unmatched typed destination shows the inline error and never requests a route', async ({
+  page,
+}) => {
+  await page.route('**/geocode?**', async (route) => {
+    await route.fulfill({ json: { suggestions: [] } })
+  })
+  let routeRequests = 0
+  await page.route('**/route', async (route) => {
+    if (route.request().method() === 'POST') routeRequests += 1
+    await route.continue()
+  })
+
+  await page.goto('/')
+  await expect(page.locator(START_INPUT)).not.toHaveValue('')
+  await page.getByRole('button', { name: 'Pick end on map' }).click()
+  await page.evaluate(({ lat, lng }) => {
+    const map = (
+      window as unknown as { __map?: { fire: (event: string, payload: unknown) => void } }
+    ).__map
+    if (!map) throw new Error('fixtures map hook is not available')
+    map.fire('click', { latlng: { lat, lng } })
+  }, DESTINATION)
+  await expect(page.getByTestId('route-builder')).toBeVisible()
+  await page.locator(END_INPUT).fill('Nowhere matching this')
+  await expect(page.getByTestId('build-route')).toBeEnabled()
+  await page.getByTestId('build-route').click()
+
+  await expect(page.getByTestId('build-error')).toHaveText('Choose a destination from the list')
+  await expect(page.getByTestId('route-builder')).toBeVisible()
+  await expect(page.getByTestId('build-route')).toBeEnabled()
+  await expect(page.getByTestId('route-loading')).toHaveCount(0)
+  expect(routeRequests).toBe(0)
 })
