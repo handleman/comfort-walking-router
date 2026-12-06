@@ -47,7 +47,7 @@
   import { materialPaths } from './lib/map/material'
   import { checkArrival } from './lib/navigation/arrival'
   import type { ArrivalSample, ArrivalStatus } from './lib/navigation/arrival'
-  import type { LatLng } from './lib/navigation/interpolate'
+  import { haversineMeters, type LatLng } from './lib/navigation/interpolate'
   import {
     clearRerouteWarning,
     flagOffRoute,
@@ -277,10 +277,25 @@
   let didCenterOnUser = false
   // AC-5: opens when the start geolocation request fails with no fix.
   let startModalOpen = false
-  // Set once the geolocation pre-fill has written the origin; afterwards a
-  // manual origin (user-typed or map-picked) always wins and is never
-  // overwritten by a later fix.
-  let originPrefilled = false
+  // True while the automatic origin owns the start input: the latest
+  // meaningful fix keeps the address fresh and routing uses its exact
+  // coordinates. A typed/selected/map-picked origin or a swap clears this, so
+  // later fixes never overwrite the user's manual origin.
+  let originAutomatic = false
+  let originExplicitlyLocked = false
+  let originRefreshAt = 0
+  let originRefreshCoords: [number, number] | null = null
+  let originRefreshQueued = false
+  // Incremented when retry invalidates an in-flight reverse-geocode response.
+  let originRefreshRequest = 0
+  // Pending fixes keep the newest exact coordinates while a reverse-geocode
+  // request is in flight; an older response must never win the race.
+  let pendingOriginCoords: [number, number] | null = null
+  let automaticOriginLabel = ''
+  let lastLocationFix: [number, number] | null = null
+  // A retry clears the old manual value, which the child binding briefly
+  // mirrors back. Do not interpret that binding update as a fresh manual edit.
+  let ignoreAutomaticOriginClear = false
   let currentMarker: L.Marker | null = null
   let walkerMarker: L.Marker | null = null
   let startCoords: [number, number] | null = null
@@ -305,12 +320,34 @@
   // with the selected geocode suggestion (AC-8/AC-9): pin on selection, and
   // drop the pin when the text no longer matches the selection.
   $: if (startSuggestion && start === startSuggestion.label) {
+    // Selecting a suggestion is an explicit manual origin, even when its
+    // label happens to match the current automatic reverse-geocode result.
+    originAutomatic = false
+    originExplicitlyLocked = true
+    pendingOriginCoords = null
     setStartCoords([startSuggestion.lat, startSuggestion.lng])
     suggestionAttribution = startSuggestion.attribution ?? ''
   } else if (startSuggestion) {
     startSuggestion = null
     clearStartCoords()
   }
+
+  $: if (
+    originAutomatic &&
+    start !== automaticOriginLabel &&
+    !originRefreshQueued &&
+    !(ignoreAutomaticOriginClear && start === '')
+  ) {
+    // A bound SearchInput update is a typed origin. Lock immediately so a
+    // later fix (or an in-flight reverse geocode) cannot overwrite it.
+    originAutomatic = false
+    originExplicitlyLocked = true
+    pendingOriginCoords = null
+  }
+
+  // Consume the binding's mirrored clear exactly once. A later user edit,
+  // including deleting the retry result, still locks the automatic origin.
+  $: if (ignoreAutomaticOriginClear && start === '') ignoreAutomaticOriginClear = false
 
   $: if (endSuggestion && end === endSuggestion.label) {
     // 042 AC-1/AC-2: a typed destination is not a hand-off to the builder —
@@ -608,6 +645,9 @@
     locateError = ''
     if (!map) return
     const { lat, lng } = e.latlng
+    // Remember every fix so the retry banner can re-arm an automatic origin
+    // even when the browser only delivered the earlier (error-inducing) fix.
+    lastLocationFix = [lat, lng]
     void loadGeocodeContext(lat, lng)
     // Center once on the first fix, then keep the view where the user put it
     // (the watch must not yank the map around while they browse a route).
@@ -617,34 +657,26 @@
       // A fix arriving after a denied/pending start request (AC-5): the
       // origin is now known, so the no-fix modal must not stay open.
       startModalOpen = false
-      // Pre-fill the origin with the first fix (AC-5): reverse geocode to an
-      // address, falling back to "lat, lng" if the lookup fails. A manually
-      // chosen origin is left untouched because this branch only runs when no
-      // origin is already set.
-      if (!originPrefilled && !start && !startSuggestion) {
-        // Fallback label matches reverseLabel's own empty-result fallback
-        // (toFixed(5)) so the origin reads the same either way.
-        const fallback = `${lat.toFixed(5)}, ${lng.toFixed(5)}`
-        let label: string
-        try {
-          label = (await reverseLabel(lat, lng))?.trim() || fallback
-        } catch {
-          label = fallback
-        }
-        // The geocode is async: a manual origin may have been typed/selected
-        // while we were waiting, so re-check before assigning so it is never
-        // clobbered by this first-fix pre-fill.
-        if (!start && !startSuggestion) {
-          start = label
-          setStartCoords([lat, lng])
-        }
-        // Guard the pre-fill: once applied (or once a manual origin exists),
-        // later fixes must never overwrite the user's origin.
-        originPrefilled = true
-      } else {
-        // A manual origin already exists: mark the pre-fill as settled so
-        // later fixes can never overwrite it either.
-        originPrefilled = true
+      // The automatic origin starts on the first fix, but only when the user
+      // has not already chosen a manual origin. retryLocate explicitly sets
+      // this true after clearing that manual choice.
+      if (!originAutomatic && !originExplicitlyLocked) {
+        originAutomatic = !start && !startSuggestion
+      }
+    }
+    // Keep the automatic origin fresh while it owns the input (AC-1). Once a
+    // fix is meaningfully better (about 25 m) or the last refresh is older
+    // than about 15 s, reverse geocode the exact fix and write it. A manual
+    // origin (typed/selected/map-picked or swapped) never enters this branch.
+    if (originAutomatic && !startSuggestion) {
+      const now = Date.now()
+      const improved =
+        !originRefreshCoords || haversineMeters([lat, lng], originRefreshCoords) >= 25
+      if (improved || now - originRefreshAt >= 15_000) {
+        originRefreshAt = now
+        originRefreshCoords = [lat, lng]
+        pendingOriginCoords = [lat, lng]
+        if (!originRefreshQueued) void refreshAutomaticOrigin()
       }
     }
     // Walk mode has its own marker (`syncWalker`); the pre-walk current
@@ -678,21 +710,67 @@
     }
   }
 
+  async function refreshAutomaticOrigin() {
+    if (originRefreshQueued) return
+    originRefreshQueued = true
+    try {
+      // Drain the newest meaningful fix. This also prevents a slow first
+      // geocode from leaving the origin on stale coordinates.
+      while (originAutomatic && pendingOriginCoords) {
+        const request = originRefreshRequest
+        const coords = pendingOriginCoords
+        pendingOriginCoords = null
+        const [lat, lng] = coords
+        const fallback = `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+        let label = fallback
+        try {
+          label = (await reverseLabel(lat, lng))?.trim() || fallback
+        } catch {
+          // Coordinates are still useful when reverse geocoding is offline.
+        }
+        // A manual edit, map pick, swap, or a new retry invalidates this
+        // in-flight response. Routing keeps the exact fix, not geocoded lat/lng.
+        if (originAutomatic && !startSuggestion && request === originRefreshRequest) {
+          start = label
+          automaticOriginLabel = label
+          setStartCoords(coords)
+          // Let the two-way SearchInput binding flush before releasing the
+          // manual-edit guard. Otherwise its first value update is mistaken
+          // for a typed origin and all subsequent fixes are ignored.
+          await tick()
+        } else if (originAutomatic && pendingOriginCoords) {
+          // Retry invalidated this response and queued a newer fix. Keep that
+          // pending work: this still-running drain must process it rather
+          // than clearing it and leaving the retried origin empty.
+          continue
+        } else {
+          pendingOriginCoords = null
+          break
+        }
+      }
+    } finally {
+      originRefreshQueued = false
+    }
+  }
+
   function onLocationError(e: L.ErrorEvent) {
     locateError = e.message || 'Unable to determine your location.'
     // AC-5: a failed/denied start request with no fix must ask for the
-    // origin. Once an origin is already chosen (fix pre-fill, typed
+    // origin. Once an origin is already chosen (automatic fix, typed
     // suggestion, or map pick) a later geolocation error never re-opens it.
-    if (!originPrefilled && !start && !startSuggestion) {
+    if (!start && !startSuggestion && !startCoords) {
       startModalOpen = true
     }
   }
 
   function handleStartChosen(suggestion: Suggestion) {
+    originAutomatic = false
+    originExplicitlyLocked = true
+    originRefreshRequest += 1
+    pendingOriginCoords = null
     start = suggestion.label
     startSuggestion = suggestion
     setStartCoords([suggestion.lat, suggestion.lng])
-    originPrefilled = true
     startModalOpen = false
   }
 
@@ -707,7 +785,37 @@
 
   function retryLocate() {
     locateError = ''
-    map?.locate({ setView: true, maxZoom: 16 })
+    // The retry explicitly re-arms automatic origin, including after a manual
+    // choice. Keep the current label as a fallback until a fresh fix arrives.
+    originAutomatic = true
+    originExplicitlyLocked = false
+    ignoreAutomaticOriginClear = true
+    automaticOriginLabel = start
+    originRefreshRequest += 1
+    originRefreshAt = 0
+    originRefreshCoords = null
+    pendingOriginCoords = null
+    startSuggestion = null
+    clearStartCoords()
+    didCenterOnUser = false
+    if (lastLocationFix) {
+      // Re-arm from the newest known fix instead of waiting for the browser
+      // to fire a fresh locationfound event. A permission retry often never
+      // emits another event, and the original fix may already be pending.
+      const coords: [number, number] = [...lastLocationFix]
+      originRefreshCoords = coords
+      pendingOriginCoords = coords
+      originRefreshAt = Date.now()
+      ignoreAutomaticOriginClear = true
+      // Keep the current manual label until the reverse lookup completes;
+      // clearing it here can race the child input's two-way binding and leave
+      // the retry result blank.
+      automaticOriginLabel = start
+      setStartCoords(coords)
+      if (!originRefreshQueued) void refreshAutomaticOrigin()
+    } else {
+      map?.locate({ setView: true, maxZoom: 16 })
+    }
   }
 
   function onKeydown(e: KeyboardEvent) {
@@ -744,9 +852,12 @@
         label = coords[0].toFixed(5) + ', ' + coords[1].toFixed(5)
       }
       if (role === 'start') {
-        // A map-picked origin is manual: settle the geolocation pre-fill so a
-        // later fix (or the in-flight first-fix geocode) never overwrites it.
-        originPrefilled = true
+        // A map-picked origin is manual: stop the automatic origin so later
+        // fixes (or an in-flight geocode) never overwrite it.
+        originAutomatic = false
+        originExplicitlyLocked = true
+        originRefreshRequest += 1
+        pendingOriginCoords = null
         start = label
         setStartCoords(coords)
       } else {
@@ -1031,6 +1142,12 @@
     const startC = startCoords
     startCoords = endCoords
     endCoords = startC
+    // A swap makes the new origin manual: the automatic origin must never
+    // overwrite the moved destination.
+    originAutomatic = false
+    originExplicitlyLocked = true
+    originRefreshRequest += 1
+    pendingOriginCoords = null
   }
 
   async function togglePrefs() {
@@ -1405,7 +1522,7 @@
     {#if locateError}
       <div class="locate-notice" role="alert">
         {locateError}
-        <button type="button" class="locate-retry" on:click={retryLocate}> Use my location </button>
+        <button type="button" class="locate-retry" on:click={retryLocate}>Use my location</button>
       </div>
     {/if}
     {#if activePick}
