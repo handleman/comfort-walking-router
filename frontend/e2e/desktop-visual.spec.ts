@@ -13,7 +13,10 @@ test.use({ viewport: { width: 1280, height: 800 } })
 test('desktop route state is captured for the visual gate', async ({ page }) => {
   await enableFixturesMode(page)
   await setGeolocation(page, 48.137, 11.575)
-  await page.goto('/')
+  // This is an SPA: the route UI has its own explicit readiness waits below.
+  // Do not let a slow map tile hold the window `load` event until the test
+  // timeout before those waits (and the route request) can even start.
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
 
   const status = await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
   expect(status).toBe(200)
