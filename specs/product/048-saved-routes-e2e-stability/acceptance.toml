@@ -1,6 +1,8 @@
-[[covered_by]]
+# 048 is test infrastructure: the quota spec itself is the e2e oracle, not a
+# browser AC in the acceptance pass.
+[[not_applicable]]
 ac = "AC-1"
-test = "frontend/e2e/saved-routes-quota.spec.ts"
+note = "test-only stability fix; frontend/e2e/saved-routes-quota.spec.ts is the oracle and runs in the e2e gate"
 
 [[not_applicable]]
 ac = "AC-2"
