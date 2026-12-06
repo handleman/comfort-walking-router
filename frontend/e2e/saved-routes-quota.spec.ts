@@ -13,6 +13,17 @@ test.use({ viewport: { width: 390, height: 844 } })
 test.beforeEach(async ({ page }) => {
   await enableFixturesMode(page)
   await setGeolocation(page, 48.137, 11.575)
+  // These are local-store quota/TTL tests, not sync tests. Keep the real sync
+  // engine enabled (the TTL sweep must still queue pending deletes), but make
+  // its endpoint deterministically unavailable so a background pull cannot
+  // delete synced seeds and a push cannot mark unsynced seeds as synced.
+  await page.route('**/saved-routes/snapshot', async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({ detail: 'Sync unavailable in local quota fixtures' }),
+    })
+  })
 })
 
 const NOW = Date.parse('2026-11-28T12:00:00Z')
@@ -75,9 +86,35 @@ async function openSavedDialog(page: Page): Promise<void> {
   await expect(dialog).toBeVisible()
 }
 
-async function openSaved(page: Page): Promise<void> {
-  await page.goto('/')
-  await openSavedDialog(page)
+async function closeSavedDialog(page: Page): Promise<void> {
+  const dialog = page.getByTestId('saved-walks-dialog')
+  if (await dialog.isVisible()) {
+    await page.getByRole('button', { name: 'Close saved walks' }).click()
+    await expect(dialog).toBeHidden()
+  }
+}
+
+/**
+ * Open the real Saved dialog and wait until the route list contains every
+ * seeded route. Counting the rows, rather than merely finding the first name,
+ * is the deterministic signal that `App.loadSaved()` has finished replacing
+ * the initially empty array. The dialog is then closed before the interaction
+ * under test, so Save still runs from the normal route-results UI.
+ */
+async function waitForLoadSaved(page: Page, expectedCount: number): Promise<void> {
+  const dialog = page.getByTestId('saved-walks-dialog')
+  await expect
+    .poll(async () => {
+      // loadSaved can complete between an early open and this poll. Re-open
+      // after the previous close instead of waiting on a stale dialog state.
+      if (!(await dialog.isVisible())) await openSavedDialog(page)
+      return dialog.locator('.dialog-list > li').count()
+    })
+    .toBe(expectedCount)
+  await expect(dialog.getByRole('button', { name: 'Recall', exact: true })).toHaveCount(
+    expectedCount,
+  )
+  await closeSavedDialog(page)
 }
 
 test('301st save evicts the oldest synced walk and shows a visible notice', async ({ page }) => {
@@ -92,10 +129,11 @@ test('301st save evicts the oldest synced walk and shows a visible notice', asyn
     route('oldest-walk', { last_accessed_at: new Date(NOW - 20 * DAY).toISOString() }),
   ]
   await seedRoutes(page, routes)
+  await page.goto('/')
+  await waitForLoadSaved(page, 300)
 
   // Plan a real route through the fixture-backed UI, then press the real Save
   // button. App.handleSaveRoute uses saveRouteWithResult and raises the toast.
-  await page.goto('/')
   await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
   await page.getByTestId('drawer').getByTestId('save-route').click()
 
@@ -116,6 +154,7 @@ test('an all-unsynced full store refuses the save with a clear message', async (
     Array.from({ length: 300 }, (_, i) => route(`unsynced-${i}`, { synced: false })),
   )
   await page.goto('/')
+  await waitForLoadSaved(page, 300)
   await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
   await page.getByTestId('drawer').getByTestId('save-route').click()
   await openSavedDialog(page)
@@ -136,9 +175,11 @@ test('TTL sweeps stale routes on load and recall refreshes the timer', async ({ 
     route('stale-unsynced', { last_accessed_at: stale, synced: false }),
     route('recently-recalled', { last_accessed_at: almostStale }),
   ])
-  await openSaved(page)
+  await page.goto('/')
+  await waitForLoadSaved(page, 1)
 
   const dialog = page.getByTestId('saved-walks-dialog')
+  await openSavedDialog(page)
   await expect(dialog).not.toContainText('stale-synced')
   await expect(dialog).not.toContainText('stale-unsynced')
   await expect(dialog).toContainText('recently-recalled')
