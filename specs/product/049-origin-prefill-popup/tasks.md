@@ -23,13 +23,13 @@
   false via the bound `start` reactive. Test with two distinct reverse labels;
   assert the input changes on the second fix and that a manual origin still
   locks.
-  **23:45 update:** the map marker is on the correct spot (Дзяржынскага 19)
-  while the input still says `Вуліца Дзекабрыстаў 18`. GPS is right; the
-  auto-origin label/coordinates are frozen on the first fix. Keep
-  `automaticOriginLabel` when the manual lock fires and, on every fix whose
-  `start` still equals that automatic label, update **both** the label and
-  `startCoords` even if `originAutomatic` was flipped false by the programmatic
-  bind. A manually typed/selected origin (start differs) stays locked. The
-  route must use the latest fix coordinates, not the first.
+  **23:45 update (confirmed by the user):** the marker has **always** been on
+  the correct spot (Дзяржынскага 19); the input still says
+  `Вуліца Дзекабрыстаў 18`. GPS is fine. Keep `automaticOriginLabel` when the
+  manual lock fires and, on every fix whose `start` still equals that automatic
+  label, update **both** the label and `startCoords` even if `originAutomatic`
+  was flipped false by the programmatic bind. A manually typed/selected origin
+  (start differs) stays locked. Do not chase a GPS/cached-fix theory; assert
+  the marker and `/route` `start_coords` use the same latest fix.
 - [ ] T3 (AC-4): Run the full gates and a live iPhone re-test; record the
   screenshots and the exact origin/route; run `make e2e` and `make swarm-test` first.

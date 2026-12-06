@@ -9,9 +9,10 @@ suggestion list was already open, covering the map. Two causes:
 1. `SearchInput.runSearch()` sets `open = results.length > 0` for every
    programmatic prefill, even without focus. The origin prefill therefore opens
    the popup on load.
-2. The geolocation request may reuse a cached/coarse position. A fresh
-   high-accuracy fix at Дзяржынскага 19 reverse-geocodes to
-   `Праспект Дзяржынскага 19`; a cached fix at a neighbouring street does not.
+2. The origin label/`startCoords` freeze on the first fix while the marker keeps
+   following the latest fix. The live session shows the marker correctly at
+   Дзяржынскага 19 and the input still reading `Вуліца Дзекабрыстаў 18`; GPS is
+   correct, so this is origin-state synchronization, not a GPS-quality problem.
 
 There is also a manual-repro caveat: tapping the prefilled origin intentionally
 opens the list (focus), so the fix must distinguish programmatic prefill from
@@ -23,9 +24,12 @@ user focus.
   typing. A programmatic `query` change (reverse-geocode prefill) updates the
   value without opening the list. Blur/Escape/closeToken close it; focus
   reopens it. Keep the 047 focus-select behavior.
-- Geolocation: request a fresh high-accuracy fix (`maximumAge: 0`) for the
-  initial locate and the watch; keep the 047 auto-origin refresh and manual
-  lock. A coarse first fix may be replaced by the next meaningful fix.
+- Origin state: the marker and the automatic origin use the **same latest
+  fix**. On every fix whose origin is still automatic (or whose text still
+  equals the automatic label), update both the label and `startCoords`; the
+  route’s `start_coords` must equal the marker position. A typed/selected/map-
+  picked origin stays locked. `maximumAge: 0`/high accuracy may be kept, but
+  GPS quality is not the cause.
 - Tests: load with a reverse mock -> no listbox; focus -> listbox; blur/Escape
   -> closed; a geolocation jump updates the auto origin; a manual origin is not
   overwritten.
@@ -42,9 +46,10 @@ user focus.
 - [ ] AC-1: On load with a prefilled origin, no suggestion listbox is visible
   and the map is unobstructed. Focusing or typing opens the list; blur/Escape
   closes it; a selection still sets the origin.
-- [ ] AC-2: Geolocation requests a fresh high-accuracy fix (`maximumAge: 0`) and
-  an improved fix refreshes the automatic origin label/coords; a manual origin
-  is never overwritten.
+- [ ] AC-2: The map marker and the automatic origin use the same latest fix:
+  a later fix updates the input label **and** `startCoords` (the `/route`
+  `start_coords` equals the marker), even if the programmatic prefill previously
+  flipped `originAutomatic` false. A manual origin is never overwritten.
 - [ ] AC-3: Mobile e2e covers the closed-on-load/focus-open/close paths and the
   origin refresh; full gates stay green.
 - [ ] AC-4: A live iPhone re-test confirms the popup stays closed on load and
