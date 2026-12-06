@@ -63,7 +63,7 @@
   `[data-testid="build-error"]` is absent after Build. Fix the Build error path
   and typed resolution without weakening the T3 layout changes; start from the
   delta; keep the preferences/drawer tests and the other 43 green.
-- [ ] T4 (AC-7): Select the whole value when either location input receives
+- [x] T4 (AC-7): Select the whole value when either location input receives
   focus. Files: `frontend/src/lib/components/SearchInput.svelte`,
   `frontend/e2e/search.spec.ts`.
 - [ ] T5 (AC-4/AC-5): Run pytest/ruff/mypy, frontend check/lint/unit,
@@ -72,3 +72,5 @@
 **Green 2026-12-06:** commit `9c5100a`; full e2e (including typed Build with distinct coords and Apply returning to a closed preview), acceptance PASS.
 
 **Green 2026-12-06:** commit `c91e9b0`; full e2e, layout and Build regressions green; acceptance PASS.
+
+**Green 2026-12-06:** commit `fb5d4ea`; focus selects the whole value, full e2e 46/46, acceptance PASS.
