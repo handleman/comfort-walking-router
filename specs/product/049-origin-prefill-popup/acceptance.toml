@@ -1,0 +1,15 @@
+[[covered_by]]
+ac = "AC-1"
+test = "frontend/e2e/search.spec.ts"
+
+[[covered_by]]
+ac = "AC-2"
+test = "frontend/e2e/geolocation.spec.ts"
+
+[[covered_by]]
+ac = "AC-3"
+test = "frontend/e2e/search.spec.ts"
+
+[[not_applicable]]
+ac = "AC-4"
+note = "live iPhone re-test; human-only"
