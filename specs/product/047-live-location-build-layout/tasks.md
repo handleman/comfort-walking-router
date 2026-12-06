@@ -29,6 +29,17 @@
   preferences Apply path, or show the inline error; make the button state
   obvious and dedupe `/route`. Files: `frontend/src/App.svelte`,
   `frontend/e2e/build-route.spec.ts`, `frontend/e2e/preferences.spec.ts`.
+  **Resume note (2026-12-06):** an in-scope delta exists in all three files;
+  43/44 e2e pass. The one failure is
+  `preferences.spec.ts:92 Apply resolves typed destination text, replans once
+  and returns to preview`: after `prefs-apply`, `data-mode` stays
+  `preferences` (expected `preview`), the route summary is absent, and
+  `data-open` must be `false`. Start from the delta; do not re-read the repo.
+  Fix only this path: resolve the typed destination with the same resolver as
+  Build, set `endCoords`, park auto-plan, `await planRoute()` exactly once,
+  then set `showPrefsSheet=false`, `drawerOpen=false` and preview; keep the
+  inline error path for a truly unmatched destination. Keep the typed/map-pick
+  Build tests and the other 43 passing.
 - [ ] T3 (AC-3): Hide/compact the search card while the preferences state is
   open, close the suggestion dropdown, and add safe-area bottom padding so
   “Walk your way” and Apply are visible and tappable at 390×844. Files:
