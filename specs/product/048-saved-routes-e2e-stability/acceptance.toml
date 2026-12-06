@@ -1,0 +1,11 @@
+[[covered_by]]
+ac = "AC-1"
+test = "frontend/e2e/saved-routes-quota.spec.ts"
+
+[[not_applicable]]
+ac = "AC-2"
+note = "full e2e suite; verified by the task gate"
+
+[[not_applicable]]
+ac = "AC-3"
+note = "frontend check/lint/unit; no production code"
