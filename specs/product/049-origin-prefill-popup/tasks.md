@@ -12,24 +12,35 @@
   exist; blur closes; keep Escape/closeToken/selection and the 047 select-all.
   The prefill must stay closed, and a **subsequent focus must open**. Do not
   change, delete or weaken the test assertions.
-- [ ] T2 (AC-2, AC-3): Request a fresh high-accuracy fix (`maximumAge: 0`) for
-  the initial locate and watch; keep the auto-origin refresh/manual lock. Files:
-  `frontend/src/App.svelte`, `frontend/e2e/geolocation.spec.ts`.
-  **Live repro 2026-12-06 22:47:** the route builds, but the origin stays at
-  `Вуліца Дзекабрыстаў 20` (the first fix) while the walker is at
-  Дзяржынскага 19; a later/better fix never replaces it. Fix both: add
-  `maximumAge: 0` (and high accuracy) to the **initial** locate as well as the
-  watch, and prove the programmatic prefill does not flip `originAutomatic`
-  false via the bound `start` reactive. Test with two distinct reverse labels;
-  assert the input changes on the second fix and that a manual origin still
-  locks.
-  **23:45 update (confirmed by the user):** the marker has **always** been on
-  the correct spot (Дзяржынскага 19); the input still says
-  `Вуліца Дзекабрыстаў 18`. GPS is fine. Keep `automaticOriginLabel` when the
-  manual lock fires and, on every fix whose `start` still equals that automatic
-  label, update **both** the label and `startCoords` even if `originAutomatic`
-  was flipped false by the programmatic bind. A manually typed/selected origin
-  (start differs) stays locked. Do not chase a GPS/cached-fix theory; assert
-  the marker and `/route` `start_coords` use the same latest fix.
+- [ ] T2 (AC-2, AC-3): The map marker and the automatic origin must use the
+  **same latest fix**. Files: `frontend/src/App.svelte`,
+  `frontend/e2e/geolocation.spec.ts`.
+  **Live repro (confirmed by the user):** the marker is always on the right
+  spot (Дзяржынскага 19) but the origin input stays at the first label
+  (`Вуліца Дзекабрыстаў 18/20`), so `/route` starts from the old
+  `startCoords`. GPS is correct; do not pursue a cached-fix theory.
+  **Cause:** the reactive guard at `App.svelte` ~L341
+  (`originAutomatic && start !== automaticOriginLabel && !originRefreshQueued`)
+  treats the app's own reverse-geocode write-back as a typed origin and sets
+  `originAutomatic = false`; `refreshAutomaticOrigin()` then stops updating the
+  label/coords while the marker keeps moving.
+  **Required behaviour:**
+  1. Track ownership explicitly. Only real user paths (typing in the input,
+     choosing a suggestion, map pick, swap) may lock the origin. The app's own
+     programmatic write of `start` (reverse geocode prefill/refresh) must never
+     lock it — compare against the last value the app itself wrote, or gate on
+     the input's user `on:input` event, not on `start` inequality alone.
+  2. While the origin is automatic, each meaningful fix (≥25 m or ≥15 s)
+     reverse geocodes that fix and updates `start`, `automaticOriginLabel` and
+     `startCoords` together, then re-arms automatic ownership so the next fix
+     still refreshes.
+  3. A genuinely typed/selected/map-picked origin stays locked and is never
+     overwritten.
+  4. `maximumAge: 0` + `enableHighAccuracy: true` on the initial locate and the
+     watch is allowed but optional; it must not be the only change.
+  **Test (geolocation.spec.ts):** stub two distinct reverse labels for two
+  fixes; assert the input text changes to the second label, the start marker
+  and `/route` `start_coords` equal the second fix, and a manual origin
+  survives a later fix. Do not weaken any existing assertion.
 - [ ] T3 (AC-4): Run the full gates and a live iPhone re-test; record the
   screenshots and the exact origin/route; run `make e2e` and `make swarm-test` first.
