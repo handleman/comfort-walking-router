@@ -25,7 +25,7 @@
   expects `Retry origin` after tapping **Use my location**, but the input stays
   empty; make retry rebind the last fix (or make the fixture's `map.locate`
   fire) so the mocked label appears, and keep the manual-origin lock check.
-- [ ] T2 (AC-2): Resolve typed endpoints in `handleBuildRoute` and in the
+- [x] T2 (AC-2): Resolve typed endpoints in `handleBuildRoute` and in the
   preferences Apply path, or show the inline error; make the button state
   obvious and dedupe `/route`. Files: `frontend/src/App.svelte`,
   `frontend/e2e/build-route.spec.ts`, `frontend/e2e/preferences.spec.ts`.
@@ -60,3 +60,5 @@
   `frontend/e2e/search.spec.ts`.
 - [ ] T5 (AC-4/AC-5): Run pytest/ruff/mypy, frontend check/lint/unit,
   `make e2e`, strict acceptance and a live iPhone re-test.
+
+**Green 2026-12-06:** commit `9c5100a`; full e2e (including typed Build with distinct coords and Apply returning to a closed preview), acceptance PASS.
