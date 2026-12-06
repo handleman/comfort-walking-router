@@ -60,3 +60,28 @@ test('a routed walk shows the comfort profile legend and bands', async ({ page }
   // 028 T5 AC-5: one tooltip/label must show a `.../100` score.
   await expect(page.locator('.comfort-segments')).toContainText(/\/100/)
 })
+
+test('focusing a filled location input selects its whole value', async ({ page }) => {
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.goto('/')
+
+  // planRoute picks suggestions in both fields, leaving each input filled.
+  const status = await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
+  expect(status).toBe(200)
+
+  for (const placeholder of ['e.g. Marienplatz, Munich', 'e.g. Englischer Garten']) {
+    const input = page.locator(`input[placeholder="${placeholder}"]`)
+    await input.focus()
+    const value = await input.inputValue()
+    expect(value).not.toBe('')
+    await expect
+      .poll(() =>
+        input.evaluate((el) => {
+          const field = el as HTMLInputElement
+          return { start: field.selectionStart, end: field.selectionEnd }
+        }),
+      )
+      .toEqual({ start: 0, end: value.length })
+  }
+})

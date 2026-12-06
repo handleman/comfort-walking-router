@@ -102,6 +102,17 @@
       activeIndex = -1
     }
   }
+
+  function onFocus(event: FocusEvent): void {
+    const input = event.currentTarget
+    if (suggestions.length > 0) open = true
+    if (!(input instanceof HTMLInputElement)) return
+    // Let the focus-triggering edit finish before selecting. In particular,
+    // filling an input focuses it and replaces its value in the same action.
+    queueMicrotask(() => {
+      if (document.activeElement === input) input.select()
+    })
+  }
 </script>
 
 <div class="search-combobox" data-testid={testId || undefined}>
@@ -116,9 +127,7 @@
     {required}
     bind:value={query}
     on:keydown={onKeydown}
-    on:focus={() => {
-      if (suggestions.length > 0) open = true
-    }}
+    on:focus={onFocus}
   />
   {#if open}
     <ul class="suggestions" id="search-suggestions" role="listbox" bind:this={listEl}>
