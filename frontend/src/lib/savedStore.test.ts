@@ -210,7 +210,11 @@ describe('wired round-trip (AC-1)', () => {
 
     const saved = saveLocalRoute('Park entrance', SNAPSHOT)
     expect(listLocalRoutes()).toEqual([saved])
-    expect(recallLocalRoute(saved.id)).toEqual(saved)
+    const recalled = recallLocalRoute(saved.id)
+    expect(recalled).toEqual({ ...saved, last_accessed_at: expect.any(String) })
+    expect(Date.parse(recalled?.last_accessed_at ?? '')).toBeGreaterThanOrEqual(
+      Date.parse(saved.last_accessed_at),
+    )
 
     updateLocalPrefs({ shade: 80, prefer_lit: true })
     expect(getLocalPrefs()).toEqual({ ...DEFAULT_LOCAL_PREFS, shade: 80, prefer_lit: true })

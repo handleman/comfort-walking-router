@@ -65,6 +65,7 @@
   import WalkControls from './lib/WalkControls.svelte'
   import StartLocationModal from './lib/components/StartLocationModal.svelte'
   import type { Suggestion } from './lib/search/suggestions'
+  import { createSuggestionFetcher } from './lib/search/suggestions'
   import { pickHint, reverseLabel, togglePickRole } from './lib/map/picker'
   import type { PickRole } from './lib/map/picker'
   import {
@@ -122,6 +123,7 @@
   let map: L.Map | null = null
   let activePick: PickRole | null = null
   let searchCloseToken = 0
+  let resolveDestinationToken = 0
   let pickBusy = false
   let pickError = ''
   let routeLayer: L.LayerGroup | null = null
@@ -300,6 +302,9 @@
   let walkerMarker: L.Marker | null = null
   let startCoords: [number, number] | null = null
   let endCoords: [number, number] | null = null
+  // The query that owned the destination pin. Editing away from it invalidates
+  // map-picked/selected coordinates so Build must resolve the new typed text.
+  let endCoordsLabel = ''
   let startMarker: L.Marker | null = null
   let endMarker: L.Marker | null = null
   let startSuggestion: Suggestion | null = null
@@ -349,13 +354,17 @@
   // including deleting the retry result, still locks the automatic origin.
   $: if (ignoreAutomaticOriginClear && start === '') ignoreAutomaticOriginClear = false
 
+  $: if (endCoords && end.trim() !== endCoordsLabel.trim()) {
+    clearEndCoords()
+  }
+
   $: if (endSuggestion && end === endSuggestion.label) {
+    invalidateDestinationResolution()
     // 042 AC-1/AC-2: a typed destination is not a hand-off to the builder —
     // clear the map-pick builder state so auto-planning (and the auto-open
     // drawer effect) runs normally for the chosen suggestion.
     awaitingBuild = false
     suppressAutoOpen = false
-    building = false
     setEndCoords([endSuggestion.lat, endSuggestion.lng])
     suggestionAttribution = endSuggestion.attribution ?? ''
   } else if (endSuggestion) {
@@ -472,6 +481,7 @@
   }
 
   function planAnotherWalk() {
+    invalidateDestinationResolution()
     arrivalDismissed = true
     arrival = null
     clearEndCoords()
@@ -865,6 +875,7 @@
         // build state — flags set and the controlled drawer opened *before*
         // setEndCoords so the builder renders against the new pin.
         end = label
+        invalidateDestinationResolution()
         awaitingBuild = true
         suppressAutoOpen = true
         drawerOpen = true
@@ -887,8 +898,9 @@
     startMarker = L.marker(coords, { icon: L.divIcon(startPinIcon()) }).addTo(map)
   }
 
-  function setEndCoords(coords: [number, number]) {
+  function setEndCoords(coords: [number, number], label = end) {
     endCoords = coords
+    endCoordsLabel = label
     if (endMarker) {
       endMarker.remove()
       endMarker = null
@@ -907,6 +919,7 @@
 
   function clearEndCoords() {
     endCoords = null
+    endCoordsLabel = ''
     if (endMarker) {
       endMarker.remove()
       endMarker = null
@@ -1133,6 +1146,7 @@
 
   /** Swap origin and destination (queries, selections, coords). */
   function swapEndpoints() {
+    invalidateDestinationResolution()
     const startQuery = start
     start = end
     end = startQuery
@@ -1140,8 +1154,10 @@
     startSuggestion = endSuggestion
     endSuggestion = startSel
     const startC = startCoords
+    const endLabel = endCoordsLabel
     startCoords = endCoords
     endCoords = startC
+    endCoordsLabel = endLabel
     // A swap makes the new origin manual: the automatic origin must never
     // overwrite the moved destination.
     originAutomatic = false
@@ -1217,15 +1233,91 @@
     if (startCoords && endCoords) void planRoute()
   }
 
+  // Resolve typed destination text without pretending it was a selected
+  // suggestion. The token prevents a slower, older Build/Apply from applying
+  // a result after the user has changed the destination or tapped again.
+  async function resolveTypedDestination(token: number): Promise<boolean> {
+    if (token !== resolveDestinationToken) return false
+    const query = end.trim()
+    // Keep a route preview's own coordinates when Apply replans an unchanged
+    // pair; only text that no longer matches the pin's label invalidates it.
+    if (endCoords && query === endCoordsLabel.trim() && query.length > 0) return true
+    if (endCoords && endCoordsLabel.trim() !== '') {
+      clearEndCoords()
+    }
+    if (!query) return false
+    const fetchDestination = createSuggestionFetcher('', {
+      country: geocodeContext?.country_code,
+      bbox: geocodeContext?.bbox ?? null,
+    })
+    const suggestions = await fetchDestination(query)
+    if (token !== resolveDestinationToken || end.trim() !== query) return false
+    const suggestion = suggestions[0]
+    if (!suggestion) {
+      error = 'Choose a destination from the list'
+      return false
+    }
+    setEndCoords([suggestion.lat, suggestion.lng], query)
+    suggestionAttribution = suggestion.attribution ?? ''
+    return true
+  }
+
+  function invalidateDestinationResolution() {
+    resolveDestinationToken += 1
+  }
+
   // 042 AC-1/AC-2: the builder's pill is the only /route trigger while a
   // map-picked destination is parked. Building re-enables auto-plan, so the
   // resulting route opens the sheet with the 041 result card.
   async function handleBuildRoute() {
-    if (!startCoords || !endCoords) return
+    if (building) return
+    if (!startCoords) {
+      error = 'Choose a starting point from the list'
+      awaitingBuild = true
+      suppressAutoOpen = true
+      drawerOpen = true
+      return
+    }
+    const token = ++resolveDestinationToken
+    // Invalidate a map pick before the first await. Otherwise a Build click
+    // can plan with the old pin while the destination input's typed value is
+    // still flushing through its binding; resolution below must geocode the
+    // displayed text rather than treating the stale pin as that text.
+    if (endCoords && end.trim() !== endCoordsLabel.trim()) {
+      endSuggestion = null
+      clearEndCoords()
+    }
     dismissSearchDropdowns()
     searchCloseToken += 1
     building = true
     error = ''
+    // Typed text still needs the builder to be visible while it resolves;
+    // map picks keep their existing parked-builder state. An existing preview
+    // keeps its drawer open until the replacement route succeeds.
+    if (awaitingBuild || !route) drawerOpen = true
+    awaitingBuild = true
+    suppressAutoOpen = true
+    // Wait for the typed destination binding to flush: map-picked coordinates
+    // must not survive behind text that no longer matches their label.
+    await tick()
+    const resolved = await resolveTypedDestination(token)
+    if (token !== resolveDestinationToken) {
+      building = false
+      return
+    }
+    if (!resolved) {
+      building = false
+      error = error || 'Choose a destination from the list'
+      return
+    }
+    // Keep `building` true across resolution and planning. The overlay owns
+    // the whole tap-to-request interval; clearing it here let a selection
+    // binding or another pending action dismiss it before /route finished.
+    // Claim the pair before the request: the coordinate reactive statement
+    // must not turn this explicit Build into a second, automatic POST.
+    if (startCoords && endCoords) {
+      lastPlannedKey = `${startCoords.join(',')}>${endCoords.join(',')}`
+    }
     awaitingBuild = false
     // AC-3/AC-4: the builder stays suppressed after a success, so the overlay
     // dissolves into the map and the drawer stays closed until the walker opens
@@ -1290,6 +1382,8 @@
   }
 
   async function handlePrefsSheetApply(event: CustomEvent<PreferenceValues>) {
+    if (building) return
+    const previousAwaitingBuild = awaitingBuild
     const draft = event.detail
     shade = draft.preference
     shadeManual = true
@@ -1304,16 +1398,50 @@
       return
     }
 
-    // No endpoints: save and return to the existing no-route builder, without
-    // the full-screen route-loading overlay or a request.
-    if (awaitingBuild || !route) {
+    // Only a genuinely empty builder saves without planning. Typed text is
+    // never this no-op case: it must resolve or explain what is missing.
+    if ((awaitingBuild || !route) && !end.trim()) {
       showPrefsSheet = false
-
       drawerOpen = true
       return
     }
+    // Park auto-planning before resolution writes the replacement coordinates.
+    // Apply below owns the single explicit /route request for this pair.
+    // Blur the destination input and close its popup before resolving: the
+    // pending click must not focus another suggestion into the combobox while
+    // the typed text is being resolved. Claim the token only after the async
+    // preference save so a flush from the input cannot cancel this Apply.
+    dismissSearchDropdowns()
+    searchCloseToken += 1
+    const token = ++resolveDestinationToken
+    awaitingBuild = true
+    // Resolve typed text exactly as Build does. A missing match keeps this
+    // sheet open with its inline error instead of silently retaining a route.
+    // Test the displayed text too: a typed replacement may not have flushed
+    // its coordinate-clearing binding when Apply receives the click.
+    await tick()
+    const destinationMatchesText =
+      endCoords !== null && end.trim() === endCoordsLabel.trim() && end.trim().length > 0
+    if (startCoords && !destinationMatchesText) {
+      building = true
+      error = ''
+      const resolved = await resolveTypedDestination(token)
+      if (token !== resolveDestinationToken) {
+        building = false
+        return
+      }
+      if (!resolved) {
+        building = false
+        error = startCoords
+          ? error || 'Choose a destination from the list'
+          : 'Choose a starting point from the list'
+        awaitingBuild = previousAwaitingBuild
+        return
+      }
+    }
     if (!startCoords || !endCoords) {
-      showPrefsSheet = false
+      building = false
+      error = 'Choose a destination from the list'
       return
     }
 
@@ -1321,15 +1449,29 @@
     // after success. On failure the drawer stays in preferences with `error`.
     building = true
     error = ''
+    // Apply owns this replan even when the typed destination resolves to the
+    // same coordinates as the current route. Claim the pair before enabling
+    // auto-plan so that enabling it cannot enqueue a duplicate POST.
+    lastPlannedKey = `${startCoords.join(',')}>${endCoords.join(',')}`
+    awaitingBuild = false
     suppressAutoOpen = true
     try {
       await planRoute()
+      // Once Apply's request has completed, its result owns the drawer. A
+      // resolution token only guards the asynchronous geocode lookup; it must
+      // not turn a successful replan into a silent preferences-sheet no-op.
       if (error) return
+      // Apply returns to the map preview, not to the old route card. This is
+      // true for a typed replacement as well as for an unchanged pair: the
+      // old route must never remain on screen as a silent fallback.
       showPrefsSheet = false
-      drawerOpen = true
-      suppressAutoOpen = false
+      drawerOpen = false
+      // Keep auto-open latched off after the route update. Re-enabling it here
+      // lets BottomDrawer's reactive route effect reopen the sheet after Apply.
+      suppressAutoOpen = true
     } finally {
       building = false
+      if (error) awaitingBuild = previousAwaitingBuild
     }
   }
 
@@ -1661,7 +1803,7 @@
       {suppressAutoOpen}
       {error}
       destinationLabel={end}
-      canBuild={endCoords !== null}
+      canBuild={endCoords !== null || end.trim().length > 0}
       {building}
       mode={showPrefsSheet ? 'preferences' : 'preview'}
       preference={shade}
