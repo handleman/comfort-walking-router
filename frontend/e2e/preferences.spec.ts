@@ -210,6 +210,30 @@ test('mobile preferences and preview share one animated drawer without a scrim',
   await expect(page.locator('.prefs-scrim')).toHaveCount(0)
 })
 
+test('preferences hides the search card and dropdown and keeps Apply tappable', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.goto('/')
+  await planRoute(page, 'Marienplatz, Munich', 'Englischer Garten')
+
+  await page.getByTestId('prefs-edit').click()
+
+  // AC-3: the preferences state shows its own header with no search card or
+  // suggestion dropdown covering it at 390×844.
+  await expect(page.getByTestId('top-card')).toHaveCount(0)
+  await expect(page.locator('ul.suggestions')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Walk your way' })).toBeVisible()
+  await expect(page.getByTestId('prefs-sheet')).toBeVisible()
+
+  // AC-3: Apply is above the browser bottom bar and tappable at this size.
+  await expect(page.getByTestId('prefs-apply')).toBeInViewport()
+  await page.getByTestId('prefs-apply').click()
+  await expect(page.getByTestId('drawer')).toHaveAttribute('data-mode', 'preview')
+})
+
 test('mobile preferences stage both shade directions and commit them on Apply', async ({
   page,
 }) => {

@@ -1370,6 +1370,10 @@
 
   function openMobilePreferences() {
     error = ''
+    // Remove the search popup before its card leaves the mobile layout. Typed
+    // endpoint text remains in App state and is still resolved by Apply.
+    dismissSearchDropdowns()
+    searchCloseToken += 1
     showPrefsSheet = true
     drawerOpen = true
   }
@@ -1379,6 +1383,16 @@
   function closeMobilePreferences() {
     showPrefsSheet = false
     drawerOpen = true
+  }
+
+  function handlePreferencesDestination(event: CustomEvent<string>) {
+    // The search card is unmounted in this state, so the sheet's destination
+    // field owns the same endpoint state until the next Build/Apply.
+    end = event.detail
+    if (endCoords && end.trim() !== endCoordsLabel.trim()) {
+      endSuggestion = null
+      clearEndCoords()
+    }
   }
 
   async function handlePrefsSheetApply(event: CustomEvent<PreferenceValues>) {
@@ -1595,7 +1609,7 @@
     </span>
   {/if}
 
-  {#if currentStep === 'plan' && !isDesktop}
+  {#if currentStep === 'plan' && !isDesktop && !showPrefsSheet}
     <TopSearchCard
       extraClass="top-card"
       bind:startQuery={start}
@@ -1803,6 +1817,7 @@
       {suppressAutoOpen}
       {error}
       destinationLabel={end}
+      on:destinationinput={handlePreferencesDestination}
       canBuild={endCoords !== null || end.trim().length > 0}
       {building}
       mode={showPrefsSheet ? 'preferences' : 'preview'}
