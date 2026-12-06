@@ -3,4 +3,4 @@
 # installed version against this tag.
 # Bump deliberately: read the factory changelog, then re-run `make swarm-health`
 # and `make swarm-accept` before pushing.
-handleman-hq @ git+https://github.com/handleman/handleman-hq@v0.9.11
+handleman-hq @ git+https://github.com/handleman/handleman-hq@v0.9.13
