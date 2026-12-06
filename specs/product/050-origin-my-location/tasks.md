@@ -12,11 +12,27 @@
   `frontend/e2e/search.spec.ts`, `frontend/e2e/geolocation.spec.ts`.
   **Resume note 2026-12-07:** the product change is in the tree and
   `search.spec.ts` passes. The remaining red is `geolocation.spec.ts`: its
-  four tests still expect the old reverse-geocoded street labels
-  (`First fix, Munich`, etc.), so they fail with `Received: "My location"`.
-  Update those expectations to the sentinel (no street), keep the two-fix
-  scenario, and assert the start marker plus the `POST /route` `start_coords`
-  equal the **second** fix. The full e2e suite must be green before finishing.
+  four tests still expect the old reverse-geocoded street labels and fail with
+  `Received: "My location"`. **Do not delete or skip any test** (the auditor
+  correctly rejected a deleted manual-origin test). Update the expectations,
+  per test:
+  1. "the automatic origin refreshes as the fix improves": expect
+     `My location` before and after the second fix (the sentinel never
+     changes); keep the marker and `POST /route` `start_coords` assertions on
+     the **second** fix. Rename it to say the sentinel stays.
+  2. "a manual origin locks out later automatic fixes": expect `My location`
+     on load, then the typed `manual` value after the fill and after the
+     later fix (unchanged).
+  3. "routing uses the latest exact fix, not geocoded coordinates": expect
+     `My location` on load and after the second fix (not `Fix 48.14700`);
+     keep the `start_coords` = second-fix assertion. The reverse stub is no
+     longer needed; remove only the stub, not the test.
+  4. "the retry banner re-arms an automatic origin after a manual choice":
+     expect `My location` on load, `Manual origin` after typing, and
+     `My location` again after "Use my location" (the sentinel re-arms); drop
+     the now-unused `label` variable and reverse stub, keep the marker/retry
+     assertions.
+  The full e2e suite must be green before finishing.
   If `TopSearchCard`/`suggestions.ts` already forward the `edit` event and
   suppress the sentinel query, leave them as they are.
   **Live evidence 2026-12-07 (confirmed by the user):** the marker is at the
