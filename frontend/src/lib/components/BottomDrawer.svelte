@@ -19,6 +19,13 @@
     type ShadePreference,
   } from '../preferenceDraft'
 
+  // Walking view (051 T1): when navigation is active or the walk has arrived
+  // the sheet switches from the 360px results chrome to a content-height
+  // walking summary (route summary + Stop walk/Save) so the map keeps the
+  // viewport space above the sheet.
+  let walking = false
+  $: walking = $walkMode.active || $walkMode.arrived
+
   // Structural subset of App.svelte's Route: everything the shared RouteCard
   // renders. App's full Route satisfies it.
   interface SheetRoute {
@@ -188,11 +195,13 @@
 <div
   class="bottom-drawer"
   class:open
+  class:walking
   class:preferences={mode === 'preferences'}
   data-open={open}
   data-mode={mode}
+  data-walking={walking}
   data-testid="drawer"
-  style:height={mode === 'preferences' ? '604px' : '360px'}
+  style:height={mode === 'preferences' ? '604px' : walking ? 'auto' : '360px'}
 >
   <button
     type="button"
@@ -382,36 +391,38 @@
         </div>
       </section>
     {:else}
-      <div class="drawer-state preview-state" in:fade={stateTransition} out:fade={stateTransition}>
-        <div class="sheet-head">
-          <h2 class="sheet-title">Your kind of walk</h2>
-          <span class="walk-pill">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d={WALK_PATH} />
-            </svg>
-            Walking
-          </span>
-          {#if savedAvailable}
+      <div class="drawer-state preview-state" class:walking data-testid="walk-sheet">
+        {#if !walking}
+          <div class="sheet-head">
+            <h2 class="sheet-title">Your kind of walk</h2>
+            <span class="walk-pill">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d={WALK_PATH} />
+              </svg>
+              Walking
+            </span>
+            {#if savedAvailable}
+              <button
+                type="button"
+                class="sheet-saved"
+                data-testid="saved-walks-mobile"
+                on:click={() => dispatch('saved')}
+              >
+                Saved
+              </button>
+            {/if}
+          </div>
+
+          <div class="prefs-row">
+            <span class="prefs-text">{preferenceSummary}</span>
             <button
               type="button"
-              class="sheet-saved"
-              data-testid="saved-walks-mobile"
-              on:click={() => dispatch('saved')}
+              class="prefs-edit"
+              data-testid="prefs-edit"
+              on:click={() => dispatch('edit')}>Edit</button
             >
-              Saved
-            </button>
-          {/if}
-        </div>
-
-        <div class="prefs-row">
-          <span class="prefs-text">{preferenceSummary}</span>
-          <button
-            type="button"
-            class="prefs-edit"
-            data-testid="prefs-edit"
-            on:click={() => dispatch('edit')}>Edit</button
-          >
-        </div>
+          </div>
+        {/if}
 
         <RouteCard {route} profile={segments} {avoidTraffic} {suggestionAttribution} compact />
 
@@ -569,6 +580,20 @@
     flex-direction: column;
     overflow-y: auto;
     padding: 0 16px 4px;
+  }
+
+  .bottom-drawer.walking {
+    height: auto;
+    max-height: 30dvh;
+  }
+
+  .bottom-drawer.walking .drawer-body {
+    flex: 0 0 auto;
+    overflow-y: auto;
+  }
+
+  .bottom-drawer.walking .drawer-state {
+    flex: 0 0 auto;
   }
 
   .drawer-state {
@@ -1023,6 +1048,15 @@
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
+  }
+
+  .bottom-drawer.walking .sheet-cta {
+    margin-top: 12px;
+    padding-top: 0;
+  }
+
+  .bottom-drawer.walking .route-card {
+    margin-bottom: 0;
   }
 
   /* No-route builder: pinned to the same bottom slot the route-state CTA
