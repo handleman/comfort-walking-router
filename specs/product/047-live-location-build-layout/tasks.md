@@ -39,6 +39,17 @@
   `suppressAutoOpen=true`, as `handleBuildRoute` does) and do not re-enable it.
   Start from the delta; do not re-read the repo. Keep the map-picked/typed
   Build tests and the other 43 passing.
+  **Resume note 3 (2026-12-06):** 43/44 e2e pass. The only failure is
+  `build-route.spec.ts:163 typed destination text resolves on Build and issues
+  exactly one route request`: after a map-picked destination, filling
+  `Angerlohe` and tapping Build sends one `/route` with the **map-picked**
+  coords, and the captured geocode queries are only `My location` /
+  `Destination place` — no `/geocode?q=Angerlohe`. The typed text is not
+  resolved. Fix the Build path: when the input text no longer matches
+  `endCoordsLabel`, clear the stale `endCoords` and geocode the typed text
+  before planning (exactly one `/route`). Also make `TYPED_DESTINATION` use
+  coordinates **different** from the map-picked `DESTINATION` and assert the
+  route body uses the typed coords, so the oracle cannot pass on stale coords.
 - [ ] T3 (AC-3): Hide/compact the search card while the preferences state is
   open, close the suggestion dropdown, and add safe-area bottom padding so
   “Walk your way” and Apply are visible and tappable at 390×844. Files:
