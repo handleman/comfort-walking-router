@@ -48,15 +48,15 @@ or `startCoords`.
 
 ## Acceptance Criteria
 
-- [ ] AC-1: While the origin is automatic, the input value is `My location`
+- [x] AC-1: While the origin is automatic, the input value is `My location`
   (no street), and focusing it does not issue a suggestion query for that
   text. Typing replaces it and searches.
-- [ ] AC-2: The start marker and the `/route` request's `start_coords` use the
+- [x] AC-2: The start marker and the `/route` request's `start_coords` use the
   latest accepted fix, not the first one, and not a geocoded address.
-- [ ] AC-3: Choosing a suggestion or map-picking the start replaces
+- [x] AC-3: Choosing a suggestion or map-picking the start replaces
   `My location` with the chosen label and locks the origin; a later fix never
   overwrites it.
-- [ ] AC-4: e2e covers the sentinel/focus/typing/lock and exact-coordinate
+- [x] AC-4: e2e covers the sentinel/focus/typing/lock and exact-coordinate
   paths; full gates stay green.
 - [ ] AC-5: A live iPhone re-test shows `My location` with the marker at the
   current position, and the built route starting from it.

@@ -1,6 +1,6 @@
 # 051 Compact Walk-Mode Drawer — Tasks
 
-- [ ] T1 (AC-1, AC-2): In `frontend/src/lib/components/BottomDrawer.svelte` and
+- [x] T1 (AC-1, AC-2): In `frontend/src/lib/components/BottomDrawer.svelte` and
   `frontend/src/App.svelte`, render the walking sheet as content-height (no
   360px fixed height, no empty spacer) and hide the "Your kind of walk"
   header, Walking/Saved tabs and the preference chip/Edit while
@@ -22,3 +22,10 @@
 - [ ] T3 (AC-4): Confirm the desktop (1280x900) planning layout is unchanged
   and run `make e2e` and `make swarm-test`; record the results and the live
   iPhone walk. Files: `frontend/e2e/walk-mode.spec.ts`.
+
+**Green 2026-12-07:** T1 merged (`7d42c77`): walking mode hides the
+"Your kind of walk" header, the Walking/Saved tabs and the preference chip,
+sets the sheet to `height: auto` with `max-height: 30dvh`, and removes the
+flex filler. E2e asserts the chrome is hidden, Stop walk/Save visible, the
+sheet bounding height <= 30% of 844, and the map still visible. T2
+(expand/collapse handle) remains.
