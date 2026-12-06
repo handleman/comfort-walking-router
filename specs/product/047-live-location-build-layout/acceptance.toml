@@ -1,0 +1,25 @@
+# 047: the live-session regressions are browser scenarios; the visual header
+# region lives in the 046 design table and is re-checked there.
+
+[[covered_by]]
+ac = "AC-1"
+test = "frontend/e2e/geolocation.spec.ts"
+
+[[covered_by]]
+ac = "AC-2"
+test = "frontend/e2e/build-route.spec.ts"
+
+[[check]]
+ac = "AC-3"
+kind = "exists"
+selector = "[data-testid='drawer']"
+viewport = "mobile"
+note = "the mobile drawer exists; the prefs overlap is checked by the e2e screenshot"
+
+[[covered_by]]
+ac = "AC-4"
+test = "frontend/e2e/preferences.spec.ts"
+
+[[not_applicable]]
+ac = "AC-5"
+note = "pytest/ruff/mypy + frontend check/lint/unit/e2e + strict acceptance + a human live iPhone re-test"
