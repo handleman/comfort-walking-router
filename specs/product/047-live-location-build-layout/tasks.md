@@ -50,7 +50,7 @@
   before planning (exactly one `/route`). Also make `TYPED_DESTINATION` use
   coordinates **different** from the map-picked `DESTINATION` and assert the
   route body uses the typed coords, so the oracle cannot pass on stale coords.
-- [ ] T3 (AC-3): Hide/compact the search card while the preferences state is
+- [x] T3 (AC-3): Hide/compact the search card while the preferences state is
   open, close the suggestion dropdown, and add safe-area bottom padding so
   “Walk your way” and Apply are visible and tappable at 390×844. Files:
   `frontend/src/App.svelte`, `frontend/src/lib/components/BottomDrawer.svelte`,
@@ -70,3 +70,5 @@
   `make e2e`, strict acceptance and a live iPhone re-test.
 
 **Green 2026-12-06:** commit `9c5100a`; full e2e (including typed Build with distinct coords and Apply returning to a closed preview), acceptance PASS.
+
+**Green 2026-12-06:** commit `c91e9b0`; full e2e, layout and Build regressions green; acceptance PASS.
