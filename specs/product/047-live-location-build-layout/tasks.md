@@ -12,6 +12,17 @@
   meaningful fixes (about 25 m / 15 s) instead of only the first one; a typed
   suggestion, map pick or swap locks it; the retry banner re-arms it. Files:
   `frontend/src/App.svelte`, `frontend/e2e/geolocation.spec.ts`.
+  **Resume note (2026-12-06):** the first attempt left an in-scope delta in
+  both files but two of its new tests fail. Start from that delta; do not
+  re-read the repo. Fix only:
+  (a) `routing uses the latest exact fix, not geocoded coordinates` expects
+  `Fix 48.137`, but the mocked reverse label contains the 5-dp query value
+  (`Fix 48.13700`); align the expectations with the mock, and keep asserting
+  the POST origin is the exact fix (`48.147, 11.581`), not the geocoded result.
+  (b) `the retry banner re-arms an automatic origin after a manual choice`
+  expects `Retry origin` after tapping **Use my location**, but the input stays
+  empty; make retry rebind the last fix (or make the fixture's `map.locate`
+  fire) so the mocked label appears, and keep the manual-origin lock check.
 - [ ] T2 (AC-2): Resolve typed endpoints in `handleBuildRoute` and in the
   preferences Apply path, or show the inline error; make the button state
   obvious and dedupe `/route`. Files: `frontend/src/App.svelte`,
