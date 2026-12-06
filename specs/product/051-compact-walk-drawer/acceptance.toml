@@ -1,0 +1,19 @@
+[[covered_by]]
+ac = "AC-1"
+test = "frontend/e2e/walk-mode.spec.ts"
+
+[[covered_by]]
+ac = "AC-2"
+test = "frontend/e2e/walk-mode.spec.ts"
+
+[[covered_by]]
+ac = "AC-3"
+test = "frontend/e2e/walk-mode.spec.ts"
+
+[[covered_by]]
+ac = "AC-4"
+test = "frontend/e2e/walk-mode.spec.ts"
+
+[[not_applicable]]
+ac = "AC-5"
+note = "live iPhone walk; human-only"
