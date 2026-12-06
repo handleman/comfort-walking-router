@@ -7,7 +7,18 @@
   explicit ownership flag that only real user actions set. Files:
   `frontend/src/App.svelte`,
   `frontend/src/lib/components/SearchInput.svelte`,
-  `frontend/e2e/search.spec.ts`.
+  `frontend/src/lib/components/TopSearchCard.svelte`,
+  `frontend/src/lib/search/suggestions.ts`,
+  `frontend/e2e/search.spec.ts`, `frontend/e2e/geolocation.spec.ts`.
+  **Resume note 2026-12-07:** the product change is in the tree and
+  `search.spec.ts` passes. The remaining red is `geolocation.spec.ts`: its
+  four tests still expect the old reverse-geocoded street labels
+  (`First fix, Munich`, etc.), so they fail with `Received: "My location"`.
+  Update those expectations to the sentinel (no street), keep the two-fix
+  scenario, and assert the start marker plus the `POST /route` `start_coords`
+  equal the **second** fix. The full e2e suite must be green before finishing.
+  If `TopSearchCard`/`suggestions.ts` already forward the `edit` event and
+  suppress the sentinel query, leave them as they are.
   **Live evidence 2026-12-07 (confirmed by the user):** the marker is at the
   correct fix (Дзяржынскага 19) while the input still says
   `Вуліца Дзекабрыстаў 18`; Mapbox reverse of the correct fix returns
