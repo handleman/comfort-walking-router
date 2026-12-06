@@ -24,6 +24,7 @@
    */
   import { createEventDispatcher } from 'svelte'
   import SearchInput from './SearchInput.svelte'
+  import { AUTOMATIC_ORIGIN_LABEL } from '../search/suggestions'
   import type { Suggestion } from '../search/suggestions'
   import type { PickRole } from '../map/picker'
   import { materialPaths } from '../map/material'
@@ -57,6 +58,7 @@
   const dispatch = createEventDispatcher<{
     pick: PickRole
     swap: void
+    startEdit: void
   }>()
 
   function beginPick(role: PickRole): void {
@@ -99,6 +101,8 @@
         {closeToken}
         {country}
         {bbox}
+        autoLabel={AUTOMATIC_ORIGIN_LABEL}
+        on:edit={() => dispatch('startEdit')}
       />
     </span>
   </div>
