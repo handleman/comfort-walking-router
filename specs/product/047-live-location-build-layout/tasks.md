@@ -55,6 +55,14 @@
   “Walk your way” and Apply are visible and tappable at 390×844. Files:
   `frontend/src/App.svelte`, `frontend/src/lib/components/BottomDrawer.svelte`,
   `frontend/e2e/preferences.spec.ts`, `specs/product/046.../visual/`.
+  **Resume note (2026-12-06):** the layout delta is close: 43/44 e2e pass, but
+  the T3 changes regressed two Build tests in `build-route.spec.ts`:
+  (a) `typed destination text resolves on Build…` fails again (typed
+  `Angerlohe` does not produce the expected geocode/route result);
+  (b) `an unmatched typed destination shows the inline error…` fails because
+  `[data-testid="build-error"]` is absent after Build. Fix the Build error path
+  and typed resolution without weakening the T3 layout changes; start from the
+  delta; keep the preferences/drawer tests and the other 43 green.
 - [ ] T4 (AC-7): Select the whole value when either location input receives
   focus. Files: `frontend/src/lib/components/SearchInput.svelte`,
   `frontend/e2e/search.spec.ts`.
