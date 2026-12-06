@@ -4,14 +4,25 @@
   programmatic prefill; keep blur/Escape/closeToken and selection. Files:
   `frontend/src/lib/components/SearchInput.svelte`,
   `frontend/e2e/search.spec.ts`.
-  **Resume note (2026-12-06):** the first attempt landed only
-  `frontend/e2e/search.spec.ts`; `SearchInput.svelte` is unchanged, so the
-  prefill/focus test fails at focus (`aria-expanded` stays false, no listbox).
-  Implement the product code: add a `focused` state; `runSearch` opens only
-  when `focused` (and results exist); focus sets it and opens if suggestions
-  exist; blur closes; keep Escape/closeToken/selection and the 047 select-all.
-  The prefill must stay closed, and a **subsequent focus must open**. Do not
-  change, delete or weaken the test assertions.
+  **Attempt 3 evidence (2026-12-07, reproduced with a real browser):**
+  the `focused` gate works, but the new `on:blur` handler closes and removes
+  the `<ul>` on `mousedown`, **before** the option's `click` fires. The click is
+  therefore lost: `select()` never runs, `selected`/`startSuggestion` stay
+  null, no `startCoords`, and `planRoute` never sends `POST /route` (four route
+  tests time out; with the delta stashed the route appears again). Fix:
+  keep the blur close, but add `on:mousedown|preventDefault` (and
+  `on:touchstart|preventDefault` if a touch path exists) to every
+  `role="option"` `<li>` so the input keeps focus long enough for the click to
+  select. Do not remove the blur handler and do not weaken the assertions.
+  **Test-data evidence:** the e2e fixtures are keyed on the full labels —
+  `GET /geocode?q=Marienplatz` returns `{"suggestions":[]}` while
+  `q=Marienplatz, Munich` returns one suggestion. So the tests must type the
+  fixture label (`Marienplatz, Munich`), not `Marienplatz`. For the
+  prefill/focus tests, the automatic origin is a coordinate string with no
+  suggestions, so stub `**/geocode?**` (as the geolocation spec does) to return
+  a suggestion for the prefilled label; then assert closed on load, focus opens,
+  Escape/blur closes, and a later focus reopens. The prefill must not open the
+  list on its own.
 - [ ] T2 (AC-2, AC-3): The map marker and the automatic origin must use the
   **same latest fix**. Files: `frontend/src/App.svelte`,
   `frontend/e2e/geolocation.spec.ts`.
