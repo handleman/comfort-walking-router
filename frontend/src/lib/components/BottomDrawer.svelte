@@ -71,6 +71,8 @@
     close: null
     /** Apply owns the complete draft, so persistence and routing commit once. */
     apply: PreferenceValues
+    /** Current text of the destination field inside preferences. */
+    destinationinput: string
     start: null
     save: null
     saved: null
@@ -103,6 +105,20 @@
     mode = 'preview'
     open = true
     dispatch('close')
+  }
+
+  function updateDestination(event: Event): void {
+    // Assign before dispatching so every listener reads the edited endpoint,
+    // including listeners that synchronously begin Build/Apply resolution.
+    destinationLabel = (event.currentTarget as HTMLInputElement).value
+    dispatch('destinationinput', destinationLabel)
+  }
+
+  function handleDestinationKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      dispatch('build')
+    }
   }
 
   function applyPreferences(): void {
@@ -228,6 +244,17 @@
         </div>
 
         <div class="prefs-body">
+          <label class="prefs-destination">
+            <span>Destination</span>
+            <input
+              type="text"
+              placeholder="e.g. Englischer Garten"
+              aria-label="Destination"
+              value={destinationLabel}
+              on:input={updateDestination}
+              on:keydown={handleDestinationKeydown}
+            />
+          </label>
           {#if weather}
             <div class="weather-card" role="status" aria-label="Weather advice">
               <span class="weather-icon" aria-hidden="true">
@@ -494,6 +521,13 @@
 
   .bottom-drawer.preferences {
     max-height: calc(100dvh - 24px);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Keep the normal 604px design height while treating safe-area padding as
+     part of it, rather than letting the inset push Apply below the viewport. */
+  .bottom-drawer.preferences.open {
+    height: min(604px, calc(100dvh - 24px)) !important;
   }
 
   .bottom-drawer.open {
@@ -550,6 +584,29 @@
     overflow-y: auto;
   }
 
+  .prefs-destination {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--cwr-ink, #1b2d24);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .prefs-destination input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--cwr-line, #d5dbd7);
+    border-radius: 10px;
+    background: var(--cwr-surface, #fff);
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 400;
+  }
+
   .preferences-state .prefs-body {
     display: flex;
     flex: 1;
@@ -557,6 +614,9 @@
     flex-direction: column;
     gap: 16px;
     margin-top: 18px;
+    /* Give the Apply button a tappable gap from the scrollport edge. The
+       preferences sheet itself owns the device safe-area inset. */
+    padding-bottom: 12px;
   }
 
   .prefs-head {
