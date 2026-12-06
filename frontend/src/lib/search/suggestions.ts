@@ -14,6 +14,10 @@ export interface Suggestion {
 const DEBOUNCE_MS = 280
 const MIN_QUERY_LENGTH = 2
 
+/** Sentinel the automatic origin renders while it owns the origin input. */
+export const AUTOMATIC_ORIGIN_LABEL = 'My location'
+const SKIP_QUERY = AUTOMATIC_ORIGIN_LABEL.toLowerCase()
+
 /** Country/city scope from the user's geolocation (044). */
 export interface PlaceScope {
   country?: string
@@ -30,8 +34,10 @@ export function createSuggestionFetcher(
   let requestId = 0
 
   return function fetchSuggestions(q: string): Promise<Suggestion[]> {
-    // Ignore queries shorter than the minimum length.
-    if (q.trim().length < MIN_QUERY_LENGTH) {
+    // Ignore queries shorter than the minimum length and the automatic
+    // origin sentinel: `My location` is a label, not something to geocode.
+    const trimmed = q.trim()
+    if (trimmed.length < MIN_QUERY_LENGTH || trimmed.toLowerCase() === SKIP_QUERY) {
       return Promise.resolve([])
     }
 

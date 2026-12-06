@@ -65,7 +65,7 @@
   import WalkControls from './lib/WalkControls.svelte'
   import StartLocationModal from './lib/components/StartLocationModal.svelte'
   import type { Suggestion } from './lib/search/suggestions'
-  import { createSuggestionFetcher } from './lib/search/suggestions'
+  import { AUTOMATIC_ORIGIN_LABEL, createSuggestionFetcher } from './lib/search/suggestions'
   import { pickHint, reverseLabel, togglePickRole } from './lib/map/picker'
   import type { PickRole } from './lib/map/picker'
   import {
@@ -279,25 +279,20 @@
   let didCenterOnUser = false
   // AC-5: opens when the start geolocation request fails with no fix.
   let startModalOpen = false
-  // True while the automatic origin owns the start input: the latest
-  // meaningful fix keeps the address fresh and routing uses its exact
-  // coordinates. A typed/selected/map-picked origin or a swap clears this, so
-  // later fixes never overwrite the user's manual origin.
-  let originAutomatic = false
-  let originExplicitlyLocked = false
+  // Explicit origin ownership: only real user actions (typing, selection,
+  // map pick, swap) set `user`; the first fix and retry arm `auto`.
+  // Programmatic label/coordinate writes never change ownership.
+  let originOwner: 'auto' | 'user' = 'auto'
   let originRefreshAt = 0
   let originRefreshCoords: [number, number] | null = null
   let originRefreshQueued = false
-  // Incremented when retry invalidates an in-flight reverse-geocode response.
+  // Incremented by a user action or retry to invalidate pending auto-origin
+  // writes; only the current request may publish a fix.
   let originRefreshRequest = 0
-  // Pending fixes keep the newest exact coordinates while a reverse-geocode
-  // request is in flight; an older response must never win the race.
+  // Pending fixes keep the newest exact coordinates while a refresh drains;
+  // an older refresh must never win the race with a newer fix or user action.
   let pendingOriginCoords: [number, number] | null = null
-  let automaticOriginLabel = ''
   let lastLocationFix: [number, number] | null = null
-  // A retry clears the old manual value, which the child binding briefly
-  // mirrors back. Do not interpret that binding update as a fresh manual edit.
-  let ignoreAutomaticOriginClear = false
   let currentMarker: L.Marker | null = null
   let walkerMarker: L.Marker | null = null
   let startCoords: [number, number] | null = null
@@ -326,9 +321,8 @@
   // drop the pin when the text no longer matches the selection.
   $: if (startSuggestion && start === startSuggestion.label) {
     // Selecting a suggestion is an explicit manual origin, even when its
-    // label happens to match the current automatic reverse-geocode result.
-    originAutomatic = false
-    originExplicitlyLocked = true
+    // label happens to match the automatic sentinel.
+    originOwner = 'user'
     pendingOriginCoords = null
     setStartCoords([startSuggestion.lat, startSuggestion.lng])
     suggestionAttribution = startSuggestion.attribution ?? ''
@@ -337,25 +331,18 @@
     clearStartCoords()
   }
 
-  $: if (
-    originAutomatic &&
-    start !== automaticOriginLabel &&
-    !originRefreshQueued &&
-    !(ignoreAutomaticOriginClear && start === '')
-  ) {
-    // Only a value different from the app's last published automatic label
-    // can be a user edit. refreshAutomaticOrigin publishes that label before
-    // writing `start`, so its own reverse-geocode write-back never locks the
-    // origin. A real edit still locks immediately and cancels pending work.
-    originAutomatic = false
-    originExplicitlyLocked = true
+  // Ownership is changed only in user-action handlers and the explicit
+  // retry/first-fix paths. Never infer it from the current input value.
+
+  function handleStartEdited() {
+    originOwner = 'user'
     originRefreshRequest += 1
     pendingOriginCoords = null
+    if (startSuggestion && start !== startSuggestion.label) {
+      startSuggestion = null
+      clearStartCoords()
+    }
   }
-
-  // Consume the binding's mirrored clear exactly once. A later user edit,
-  // including deleting the retry result, still locks the automatic origin.
-  $: if (ignoreAutomaticOriginClear && start === '') ignoreAutomaticOriginClear = false
 
   $: if (endCoords && end.trim() !== endCoordsLabel.trim()) {
     clearEndCoords()
@@ -684,15 +671,15 @@
       // The automatic origin starts on the first fix, but only when the user
       // has not already chosen a manual origin. retryLocate explicitly sets
       // this true after clearing that manual choice.
-      if (!originAutomatic && !originExplicitlyLocked) {
-        originAutomatic = !start && !startSuggestion
+      if (originOwner !== 'user' && !start && !startSuggestion) {
+        originOwner = 'auto'
       }
     }
     // Keep the automatic origin fresh while it owns the input (AC-1). Once a
     // fix is meaningfully better (about 25 m) or the last refresh is older
-    // than about 15 s, reverse geocode the exact fix and write it. A manual
-    // origin (typed/selected/map-picked or swapped) never enters this branch.
-    if (originAutomatic && !startSuggestion) {
+    // than about 15 s, publish its exact coordinates under the sentinel.
+    // A manual origin (typed/selected/map-picked or swapped) never enters.
+    if (originOwner === 'auto' && !startSuggestion) {
       const now = Date.now()
       const improved =
         !originRefreshCoords || haversineMeters([lat, lng], originRefreshCoords) >= 25
@@ -740,32 +727,20 @@
     try {
       // Drain the newest meaningful fix. This also prevents a slow first
       // geocode from leaving the origin on stale coordinates.
-      while (originAutomatic && pendingOriginCoords) {
+      while (originOwner === 'auto' && pendingOriginCoords) {
         const request = originRefreshRequest
         const coords = pendingOriginCoords
         pendingOriginCoords = null
-        const [lat, lng] = coords
-        const fallback = `${lat.toFixed(5)}, ${lng.toFixed(5)}`
-        let label = fallback
-        try {
-          label = (await reverseLabel(lat, lng))?.trim() || fallback
-        } catch {
-          // Coordinates are still useful when reverse geocoding is offline.
-        }
-        // A manual edit, map pick, swap, or a new retry invalidates this
-        // in-flight response. Routing keeps the exact fix, not geocoded lat/lng.
-        if (originAutomatic && !startSuggestion && request === originRefreshRequest) {
-          // Publish the label before the bound value can run the reactive
-          // ownership guard. This is an app-owned write, so inequality with
-          // the previous label must not turn it into a manual origin.
-          automaticOriginLabel = label
-          start = label
+        // No reverse geocode: the automatic label is a sentinel and routing
+        // uses the exact accepted fix. App writes never change ownership.
+        if (originOwner === 'auto' && !startSuggestion && request === originRefreshRequest) {
+          start = AUTOMATIC_ORIGIN_LABEL
           setStartCoords(coords)
           // Flush the two-way SearchInput binding before the next drain
           // iteration, so a rapid second fix sees the previous programmatic
           // value already reflected and the latest fix stays in sync.
           await tick()
-        } else if (originAutomatic && pendingOriginCoords) {
+        } else if (originOwner === 'auto' && pendingOriginCoords) {
           // Retry invalidated this response and queued a newer fix. Keep that
           // pending work: this still-running drain must process it rather
           // than clearing it and leaving the retried origin empty.
@@ -791,8 +766,7 @@
   }
 
   function handleStartChosen(suggestion: Suggestion) {
-    originAutomatic = false
-    originExplicitlyLocked = true
+    originOwner = 'user'
     originRefreshRequest += 1
     pendingOriginCoords = null
     start = suggestion.label
@@ -813,11 +787,9 @@
   function retryLocate() {
     locateError = ''
     // The retry explicitly re-arms automatic origin, including after a manual
-    // choice. Keep the current label as a fallback until a fresh fix arrives.
-    originAutomatic = true
-    originExplicitlyLocked = false
-    ignoreAutomaticOriginClear = true
-    automaticOriginLabel = start
+    // choice. The sentinel replaces the old label immediately.
+    originOwner = 'auto'
+    start = AUTOMATIC_ORIGIN_LABEL
     originRefreshRequest += 1
     originRefreshAt = 0
     originRefreshCoords = null
@@ -833,11 +805,8 @@
       originRefreshCoords = coords
       pendingOriginCoords = coords
       originRefreshAt = Date.now()
-      ignoreAutomaticOriginClear = true
-      // Keep the current manual label until the reverse lookup completes;
-      // clearing it here can race the child input's two-way binding and leave
-      // the retry result blank.
-      automaticOriginLabel = start
+      // Reuse the newest fix even if the browser never emits another event.
+      start = AUTOMATIC_ORIGIN_LABEL
       setStartCoords(coords)
       if (!originRefreshQueued) void refreshAutomaticOrigin()
     } else {
@@ -881,8 +850,7 @@
       if (role === 'start') {
         // A map-picked origin is manual: stop the automatic origin so later
         // fixes (or an in-flight geocode) never overwrite it.
-        originAutomatic = false
-        originExplicitlyLocked = true
+        originOwner = 'user'
         originRefreshRequest += 1
         pendingOriginCoords = null
         start = label
@@ -1177,8 +1145,7 @@
     endCoordsLabel = endLabel
     // A swap makes the new origin manual: the automatic origin must never
     // overwrite the moved destination.
-    originAutomatic = false
-    originExplicitlyLocked = true
+    originOwner = 'user'
     originRefreshRequest += 1
     pendingOriginCoords = null
   }
@@ -1644,6 +1611,7 @@
           : ''}
       on:pick={(e) => beginPick(e.detail)}
       on:swap={swapEndpoints}
+      on:startEdit={handleStartEdited}
     />
   {/if}
 
@@ -1672,6 +1640,7 @@
               : ''}
           on:pick={(e) => beginPick(e.detail)}
           on:swap={swapEndpoints}
+          on:startEdit={handleStartEdited}
         />
       </div>
     {/if}

@@ -77,13 +77,13 @@ test('geolocation: the automatic origin refreshes as the fix improves', async ({
   await page.goto('/')
 
   const startInput = page.locator(START_INPUT)
-  await expect(startInput).toHaveValue(labels[0])
+  await expect(startInput).toHaveValue('My location')
 
   fixIndex = 1
   // Move far enough to clear the ~25 m improvement threshold (about 1.1 km).
   await context.setGeolocation({ latitude: 48.147, longitude: 11.581, accuracy: 5 })
 
-  await expect(startInput).toHaveValue(labels[1])
+  await expect(startInput).toHaveValue('My location')
 
   const marker = await page.evaluate(() => {
     const getter = (
@@ -142,7 +142,7 @@ test('geolocation: a manual origin locks out later automatic fixes', async ({ pa
   await page.goto('/')
 
   const startInput = page.locator(START_INPUT)
-  await expect(startInput).toHaveValue(labels[0])
+  await expect(startInput).toHaveValue('My location')
 
   // A typed origin is manual: it must never be overwritten by a later fix.
   const manual = 'Marienplatz, Munich'
@@ -199,13 +199,13 @@ test('geolocation: routing uses the latest exact fix, not geocoded coordinates',
     (candidate) => candidate.method() === 'POST' && candidate.url().endsWith('/route'),
   )
   await page.goto('/')
-  await expect(page.locator(START_INPUT)).toHaveValue('Fix 48.13700')
+  await expect(page.locator(START_INPUT)).toHaveValue('My location')
 
   await context.setGeolocation({ latitude: 48.147, longitude: 11.581, accuracy: 5 })
   // The mocked reverse label contains the exact 5-dp query latitude. Wait for
   // that response and its coordinate update before selecting the destination:
   // selecting it is what auto-fires POST /route.
-  await expect(page.locator(START_INPUT)).toHaveValue('Fix 48.14700')
+  await expect(page.locator(START_INPUT)).toHaveValue('My location')
 
   const destination = page.locator('input[placeholder="e.g. Englischer Garten"]')
   await destination.fill('Englischer')
@@ -244,7 +244,7 @@ test('geolocation: the retry banner re-arms an automatic origin after a manual c
   })
   await page.goto('/')
   const startInput = page.locator(START_INPUT)
-  await expect(startInput).toHaveValue('Automatic origin')
+  await expect(startInput).toHaveValue('My location')
 
   await startInput.fill('Manual origin')
   // A later fix must not overwrite the typed origin before retry re-arms it.
@@ -261,19 +261,19 @@ test('geolocation: the retry banner re-arms an automatic origin after a manual c
   label = 'Retry origin'
   await page.getByRole('button', { name: 'Use my location' }).click()
 
-  await expect(startInput).toHaveValue('Retry origin')
+  await expect(startInput).toHaveValue('My location')
   // The re-armed origin must be a real origin again, not just new input text:
   // routing and any later automatic refresh use the last exact browser fix.
   await expect
     .poll(async () => startInput.evaluate((input) => (input as HTMLInputElement).value))
-    .toBe('Retry origin')
+    .toBe('My location')
   await expect(page.getByRole('button', { name: 'Pick start on map' })).toHaveAttribute(
     'aria-pressed',
     'false',
   )
   label = 'Refreshed after retry'
   await context.setGeolocation({ latitude: 48.147, longitude: 11.581, accuracy: 5 })
-  await expect(startInput).toHaveValue('Refreshed after retry')
+  await expect(startInput).toHaveValue('My location')
 })
 
 test('geolocation: a new position moves the marker', async ({ page, context }) => {

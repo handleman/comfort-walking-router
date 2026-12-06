@@ -86,20 +86,25 @@ test('focusing a filled location input selects its whole value', async ({ page }
   }
 })
 
-test('prefilled origin stays closed until focus, then a selection sets the origin', async ({
+test('automatic origin uses the sentinel, never searches it, and a selection locks it', async ({
   page,
+  context,
 }) => {
   await enableFixturesMode(page)
   await setGeolocation(page, 48.137, 11.575)
-  // The automatic origin is a coordinate string with no suggestions. Give the
-  // prefilled label a suggestion so a later focus can open the list.
+  const queries: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname.endsWith('/geocode')) queries.push(url.searchParams.get('q') ?? '')
+  })
   await page.route('**/geocode?**', async (route) => {
     await route.fulfill({
       json: {
         suggestions: [
           {
-            id: 'prefill-place',
+            id: 'chosen-place',
             label: 'Marienplatz, Munich',
+            value: 'Marienplatz, Munich',
             lat: 48.137,
             lng: 11.575,
             type: 'place',
@@ -114,46 +119,52 @@ test('prefilled origin stays closed until focus, then a selection sets the origi
   const startInput = page.locator('input[placeholder="e.g. Marienplatz, Munich"]')
   const listbox = page.locator('[role="listbox"]')
   const option = page.getByRole('option', { name: 'Marienplatz, Munich' })
+  const reverseGeocodes: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/geocode/reverse')) reverseGeocodes.push(request.url())
+  })
 
-  await expect(startInput).not.toHaveValue('')
+  await expect(startInput).toHaveValue('My location')
+  await expect(listbox).toHaveCount(0)
+  await startInput.focus()
+  // Allow longer than the suggestion debounce: focus must not geocode the label.
+  await page.waitForTimeout(400)
+  expect(queries).toEqual([])
   await expect(listbox).toHaveCount(0)
 
-  await startInput.focus()
+  // The focus selection makes the first real keystroke replace the sentinel.
+  await startInput.pressSequentially('Marienplatz')
   await expect(listbox).toBeVisible()
   await expect(option).toBeVisible()
+  expect(queries.some((query) => query.includes('Marienplatz'))).toBe(true)
+  expect(queries).not.toContain('My location')
 
-  await startInput.press('Escape')
-  await expect(listbox).toHaveCount(0)
-
-  await startInput.blur()
-  await startInput.focus()
-  await expect(listbox).toBeVisible()
-
-  await startInput.blur()
-  await expect(listbox).toHaveCount(0)
-  await startInput.focus()
-  await expect(listbox).toBeVisible()
   await option.click()
   await expect(startInput).toHaveValue('Marienplatz, Munich')
   await expect(listbox).toHaveCount(0)
+
+  // A substantially later fix must not overwrite the user's chosen origin.
+  await context.setGeolocation({ latitude: 48.147, longitude: 11.581, accuracy: 5 })
+  await page.waitForTimeout(400)
+  await expect(startInput).toHaveValue('Marienplatz, Munich')
 })
 
-test('mobile: prefilled origin opens only on focus and refreshes without opening', async ({
+test('map-picking the start replaces and locks the automatic sentinel', async ({
   page,
   context,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
   await enableFixturesMode(page)
   await setGeolocation(page, 48.137, 11.575)
-  await page.route('**/geocode?**', async (route) => {
+  await page.route('**/geocode/reverse**', async (route) => {
     await route.fulfill({
       json: {
         suggestions: [
           {
-            id: 'prefill-place',
-            label: 'Marienplatz, Munich',
-            lat: 48.137,
-            lng: 11.575,
+            id: 'picked-place',
+            label: 'Map-picked start',
+            value: 'Map-picked start',
+            lat: 48.14,
+            lng: 11.58,
             type: 'place',
             attribution: '© Mapbox',
           },
@@ -164,24 +175,38 @@ test('mobile: prefilled origin opens only on focus and refreshes without opening
   await page.goto('/')
 
   const startInput = page.locator('input[placeholder="e.g. Marienplatz, Munich"]')
-  const listbox = page.locator('[role="listbox"]')
+  await expect(startInput).toHaveValue('My location')
+  await page.getByRole('button', { name: 'Pick start on map' }).click()
+  await page.evaluate(() => {
+    const map = (
+      window as unknown as { __map?: { fire: (event: string, payload: unknown) => void } }
+    ).__map
+    if (!map) throw new Error('fixtures map hook is not available')
+    map.fire('click', { latlng: { lat: 48.14, lng: 11.58 } })
+  })
+  await expect(startInput).toHaveValue('Map-picked start')
 
-  await expect(startInput).not.toHaveValue('')
-  await expect(listbox).toHaveCount(0)
-
-  await startInput.focus()
-  await expect(listbox).toBeVisible()
-  await startInput.blur()
-  await expect(listbox).toHaveCount(0)
-
-  const prefilled = await startInput.inputValue()
   await context.setGeolocation({ latitude: 48.147, longitude: 11.581, accuracy: 5 })
-  await expect(startInput).not.toHaveValue(prefilled)
+  await page.waitForTimeout(400)
+  await expect(startInput).toHaveValue('Map-picked start')
+})
+
+test('mobile: a newer fix keeps the sentinel and leaves suggestions closed', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await enableFixturesMode(page)
+  await setGeolocation(page, 48.137, 11.575)
+  await page.goto('/')
+
+  const startInput = page.locator('input[placeholder="e.g. Marienplatz, Munich"]')
+  const listbox = page.locator('[role="listbox"]')
+  await expect(startInput).toHaveValue('My location')
   await expect(listbox).toHaveCount(0)
 
-  await startInput.focus()
-  await expect(listbox).toBeVisible()
-  await page.getByRole('option', { name: 'Marienplatz, Munich' }).click()
-  await expect(startInput).toHaveValue('Marienplatz, Munich')
+  await context.setGeolocation({ latitude: 48.147, longitude: 11.581, accuracy: 5 })
+  await page.waitForTimeout(400)
+  await expect(startInput).toHaveValue('My location')
   await expect(listbox).toHaveCount(0)
 })

@@ -7,11 +7,17 @@
    * and mouse/touch clicks select directly. The chosen suggestion is
    * exposed via the bindable `selected` prop.
    */
-  import { createSuggestionFetcher } from '../search/suggestions'
+  import { createEventDispatcher } from 'svelte'
+  import { AUTOMATIC_ORIGIN_LABEL, createSuggestionFetcher } from '../search/suggestions'
   import type { Suggestion } from '../search/suggestions'
+
+  const dispatch = createEventDispatcher<{ edit: void }>()
 
   /** Base URL for the geocode/suggest endpoint. */
   export let baseUrl = ''
+
+  /** Non-query label supplied by the host for an automatic origin. */
+  export let autoLabel = ''
 
   /** Placeholder text for the combobox input. */
   export let placeholder = 'Search destination'
@@ -62,6 +68,17 @@
       suppressSearch = false
       return
     }
+    // The automatic-origin label is not a real query; the fetcher also skips
+    // it, but guard here too so the sentinel never opens or dispatches.
+    if (
+      q.trim() === AUTOMATIC_ORIGIN_LABEL ||
+      (autoLabel.trim() !== '' && q.trim() === autoLabel.trim())
+    ) {
+      suggestions = []
+      open = false
+      activeIndex = -1
+      return
+    }
     const results = await fetchSuggestions(q)
     suggestions = results
     activeIndex = -1
@@ -109,10 +126,12 @@
   function onFocus(event: FocusEvent): void {
     const input = event.currentTarget
     focused = true
-    if (suggestions.length > 0) open = true
+    if (suggestions.length > 0 && query.trim() !== AUTOMATIC_ORIGIN_LABEL) open = true
     if (!(input instanceof HTMLInputElement)) return
     // Let the focus-triggering edit finish before selecting. In particular,
     // filling an input focuses it and replaces its value in the same action.
+    // The automatic-origin sentinel is a placeholder label: select it on
+    // focus so typing replaces the whole label in one keystroke.
     queueMicrotask(() => {
       if (document.activeElement === input) input.select()
     })
@@ -122,6 +141,11 @@
     focused = false
     open = false
     activeIndex = -1
+  }
+
+  /** Notify the host that the text was edited directly by the user. */
+  function onInput(): void {
+    dispatch('edit')
   }
 </script>
 
@@ -139,6 +163,7 @@
     on:keydown={onKeydown}
     on:focus={onFocus}
     on:blur={onBlur}
+    on:input={onInput}
   />
   {#if open}
     <!-- Prevent option presses from blurring the input before their click selects. -->
