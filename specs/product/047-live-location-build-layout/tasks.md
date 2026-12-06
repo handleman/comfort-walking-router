@@ -7,11 +7,13 @@
   `operator-exception` (live route returns `weather: null`; the unguarded read
   aborts Svelte's flush and freezes Edit/Apply/Build). Reproduced live with
   Дзяржынскага 19 → 16 (98 m): route rendered, then every tap was dead.
-- [ ] T1 (AC-1): Keep the blue marker as **Pick start on map**. Make the origin
+- [x] T1 (AC-1): Keep the blue marker as **Pick start on map**. Make the origin
   automatic: `onLocationFound` updates the label + exact coordinates on
   meaningful fixes (about 25 m / 15 s) instead of only the first one; a typed
   suggestion, map pick or swap locks it; the retry banner re-arms it. Files:
   `frontend/src/App.svelte`, `frontend/e2e/geolocation.spec.ts`.
+  **Green 2026-12-06:** 40/40 e2e at the final delta, auditor PASS on the
+  0.9.7 e2e-evidence fix, acceptance PASS; commit `4397bf7`.
   **Resume note (2026-12-06):** the first attempt left an in-scope delta in
   both files but two of its new tests fail. Start from that delta; do not
   re-read the repo. Fix only:
