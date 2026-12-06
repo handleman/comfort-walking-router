@@ -343,10 +343,13 @@
     !originRefreshQueued &&
     !(ignoreAutomaticOriginClear && start === '')
   ) {
-    // A bound SearchInput update is a typed origin. Lock immediately so a
-    // later fix (or an in-flight reverse geocode) cannot overwrite it.
+    // Only a value different from the app's last published automatic label
+    // can be a user edit. refreshAutomaticOrigin publishes that label before
+    // writing `start`, so its own reverse-geocode write-back never locks the
+    // origin. A real edit still locks immediately and cancels pending work.
     originAutomatic = false
     originExplicitlyLocked = true
+    originRefreshRequest += 1
     pendingOriginCoords = null
   }
 
@@ -567,6 +570,17 @@
     // destination click. Never exposed in a normal run.
     if ((window as unknown as { __ROUTE_FIXTURES__?: number }).__ROUTE_FIXTURES__) {
       ;(window as unknown as { __map?: L.Map }).__map = map
+      // 049 T2 e2e hook: expose the start marker's exact lat/lng so the spec
+      // can assert it equals the automatic-origin fix. Never set in normal runs.
+      ;(
+        window as unknown as {
+          __getStartMarkerLatLng?: () => [number, number] | null
+        }
+      ).__getStartMarkerLatLng = () => {
+        if (!startMarker) return null
+        const pos = startMarker.getLatLng()
+        return [pos.lat, pos.lng]
+      }
     }
     isSavedAvailable().then((ok) => {
       savedAvailable = ok
@@ -741,12 +755,15 @@
         // A manual edit, map pick, swap, or a new retry invalidates this
         // in-flight response. Routing keeps the exact fix, not geocoded lat/lng.
         if (originAutomatic && !startSuggestion && request === originRefreshRequest) {
-          start = label
+          // Publish the label before the bound value can run the reactive
+          // ownership guard. This is an app-owned write, so inequality with
+          // the previous label must not turn it into a manual origin.
           automaticOriginLabel = label
+          start = label
           setStartCoords(coords)
-          // Let the two-way SearchInput binding flush before releasing the
-          // manual-edit guard. Otherwise its first value update is mistaken
-          // for a typed origin and all subsequent fixes are ignored.
+          // Flush the two-way SearchInput binding before the next drain
+          // iteration, so a rapid second fix sees the previous programmatic
+          // value already reflected and the latest fix stays in sync.
           await tick()
         } else if (originAutomatic && pendingOriginCoords) {
           // Retry invalidated this response and queued a newer fix. Keep that

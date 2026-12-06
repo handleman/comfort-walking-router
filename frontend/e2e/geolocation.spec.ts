@@ -36,16 +36,37 @@ test('geolocation: the automatic origin refreshes as the fix improves', async ({
   await enableFixturesMode(page)
   await setGeolocation(page, 48.137, 11.575)
   const labels = ['First fix, Munich', 'Better fix, Munich']
+  const fixes = [
+    { latitude: 48.137, longitude: 11.575, accuracy: 10 },
+    { latitude: 48.147, longitude: 11.581, accuracy: 5 },
+  ]
   let fixIndex = 0
   await page.route('**/geocode/reverse**', async (route) => {
+    const index = fixIndex
     await route.fulfill({
       json: {
         suggestions: [
           {
             id: 'fix-place',
-            label: labels[fixIndex] ?? 'Later fix, Munich',
-            lat: 48.137,
-            lng: 11.575,
+            label: labels[index] ?? 'Later fix, Munich',
+            lat: fixes[index]?.latitude ?? 48.137,
+            lng: fixes[index]?.longitude ?? 11.575,
+            type: 'place',
+            attribution: '© Mapbox',
+          },
+        ],
+      },
+    })
+  })
+  await page.route('**/geocode?**', async (route) => {
+    await route.fulfill({
+      json: {
+        suggestions: [
+          {
+            id: 'destination-place',
+            label: 'Englischer Garten',
+            lat: 48.164,
+            lng: 11.605,
             type: 'place',
             attribution: '© Mapbox',
           },
@@ -63,22 +84,54 @@ test('geolocation: the automatic origin refreshes as the fix improves', async ({
   await context.setGeolocation({ latitude: 48.147, longitude: 11.581, accuracy: 5 })
 
   await expect(startInput).toHaveValue(labels[1])
+
+  const marker = await page.evaluate(() => {
+    const getter = (
+      window as unknown as {
+        __getStartMarkerLatLng?: () => [number, number] | null
+      }
+    ).__getStartMarkerLatLng
+    return getter?.() ?? null
+  })
+  expect(marker?.[0]).toBeCloseTo(48.147, 6)
+  expect(marker?.[1]).toBeCloseTo(11.581, 6)
+
+  // Selecting a destination auto-fires POST /route; the automatic origin must
+  // send the second fix's exact coordinates, not the rounded geocode label.
+  const routeRequest = page.waitForRequest(
+    (candidate) => candidate.method() === 'POST' && candidate.url().endsWith('/route'),
+  )
+  const destination = page.locator('input[placeholder="e.g. Englischer Garten"]')
+  await destination.fill('Englischer')
+  const option = page
+    .locator('[data-testid="dest-input"]')
+    .getByRole('option', { name: 'Englischer Garten', exact: true })
+  await option.click()
+  await expect(destination).toHaveValue('Englischer Garten')
+  const body = (await routeRequest).postDataJSON() as { start_coords: [number, number] }
+  expect(body.start_coords[0]).toBeCloseTo(48.147, 6)
+  expect(body.start_coords[1]).toBeCloseTo(11.581, 6)
 })
 
 test('geolocation: a manual origin locks out later automatic fixes', async ({ page, context }) => {
   await enableFixturesMode(page)
   await setGeolocation(page, 48.137, 11.575)
   const labels = ['Automatic fix, Munich', 'Later fix, Munich']
+  const fixes = [
+    { latitude: 48.137, longitude: 11.575, accuracy: 10 },
+    { latitude: 48.147, longitude: 11.581, accuracy: 5 },
+  ]
   let fixIndex = 0
   await page.route('**/geocode/reverse**', async (route) => {
+    const index = fixIndex
     await route.fulfill({
       json: {
         suggestions: [
           {
             id: 'fix-place',
-            label: labels[fixIndex] ?? 'Later fix, Munich',
-            lat: 48.137,
-            lng: 11.575,
+            label: labels[index] ?? 'Later fix, Munich',
+            lat: fixes[index]?.latitude ?? 48.137,
+            lng: fixes[index]?.longitude ?? 11.575,
             type: 'place',
             attribution: '© Mapbox',
           },
@@ -91,7 +144,7 @@ test('geolocation: a manual origin locks out later automatic fixes', async ({ pa
   const startInput = page.locator(START_INPUT)
   await expect(startInput).toHaveValue(labels[0])
 
-  // A typed origin is manual, so a later fix must never overwrite it.
+  // A typed origin is manual: it must never be overwritten by a later fix.
   const manual = 'Marienplatz, Munich'
   await startInput.fill(manual)
 
