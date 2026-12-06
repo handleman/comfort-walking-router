@@ -47,8 +47,16 @@ the harness.
 - **Route requests by target.** A request about the *built app* goes to the
   **queue**: write `spec.md` + `plan.md` + `tasks.md` under `specs/product/…` and
   let the queue implement it. A request to *change the harness itself* (roles,
-  guards, verification) goes to the **factory repo** with its own spec. Only
-  small, isolated direct edits (a one-line fix) bypass the spec step.
+  guards, verification) goes to the **factory repo** with its own spec.
+- **App code is swarm-only — a hard rule, no hotfix lane.** The outer agent
+  never edits product code: `app/`, `frontend/`, `tests/`, `contracts/`, or any
+  UI, behaviour, copy or bug fix — not a one-line change, not a live P0. Use the
+  browser, tests and logs to reproduce the problem, then encode the finding in
+  `specs/product/…` and let the queue implement it. If a queue task fails, fix
+  the brief/spec or re-run the queue; hand-editing is **not** a fallback. The
+  outer agent writes only `specs/`, `harness/` configuration, docs and this
+  file. (The one recorded exception is 047 T0, reason `operator-exception`,
+  applied before this rule and kept in `tasks.md`.)
 - **Clarify by grilling first — always with the `question` tool.** Every question
   to the user (a grilling round, one ambiguity, a choice between approaches) goes
   through the `question` tool, never as prose in a reply. Probe goal, scope,
@@ -65,7 +73,8 @@ the harness.
   what each AC will actually check. An ambiguous brief is an authoring bug, not
   the swarm's problem; `spec.md` records the answers so the run stays explainable.
 - **Spec before code.** Requirements, acceptance criteria and scope in `specs/`
-  first; one task maps to one AC.
+  first; one task maps to one AC. App code follows the swarm-only rule above:
+  the spec is the hand-off, never a direct edit.
 - **Visual-check UI in the built-in browser.** A map can render no tiles while
   tests pass; check desktop and mobile sizes and look at the screenshot.
 - **Live-only ACs.** The strict pass is hermetic (`ROUTE_FIXTURES=1`, no DB);

@@ -13,10 +13,6 @@ test = "frontend/e2e/build-route.spec.ts"
 ac = "AC-2"
 test = "frontend/e2e/preferences.spec.ts"
 
-[[covered_by]]
-ac = "AC-6"
-test = "frontend/e2e/weather-missing.spec.ts"
-
 [[check]]
 ac = "AC-3"
 kind = "exists"
@@ -31,3 +27,11 @@ test = "frontend/e2e/preferences.spec.ts"
 [[not_applicable]]
 ac = "AC-5"
 note = "pytest/ruff/mypy + frontend check/lint/unit/e2e + strict acceptance + a human live iPhone re-test"
+
+[[covered_by]]
+ac = "AC-6"
+test = "frontend/e2e/weather-missing.spec.ts"
+
+[[covered_by]]
+ac = "AC-7"
+test = "frontend/e2e/search.spec.ts"
