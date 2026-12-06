@@ -29,16 +29,15 @@
   preferences Apply path, or show the inline error; make the button state
   obvious and dedupe `/route`. Files: `frontend/src/App.svelte`,
   `frontend/e2e/build-route.spec.ts`, `frontend/e2e/preferences.spec.ts`.
-  **Resume note (2026-12-06):** an in-scope delta exists in all three files;
-  43/44 e2e pass. The one failure is
-  `preferences.spec.ts:92 Apply resolves typed destination text, replans once
-  and returns to preview`: after `prefs-apply`, `data-mode` stays
-  `preferences` (expected `preview`), the route summary is absent, and
-  `data-open` must be `false`. Start from the delta; do not re-read the repo.
-  Fix only this path: resolve the typed destination with the same resolver as
-  Build, set `endCoords`, park auto-plan, `await planRoute()` exactly once,
-  then set `showPrefsSheet=false`, `drawerOpen=false` and preview; keep the
-  inline error path for a truly unmatched destination. Keep the typed/map-pick
+  **Resume note 2 (2026-12-06):** the delta is nearly green. With a fresh
+  fixtures backend, Apply resolves the typed destination, returns to preview
+  and fires exactly one `/route`; the only failure is `data-open` staying
+  `true` (expected `false`) at `preferences.spec.ts:145`. Cause:
+  `handlePrefsSheetApply` closes the sheet and sets `drawerOpen=false`, then
+  after `await tick()` sets `suppressAutoOpen=false`, which lets BottomDrawer's
+  route auto-open reopen it. Keep the drawer closed after Apply (leave
+  `suppressAutoOpen=true`, as `handleBuildRoute` does) and do not re-enable it.
+  Start from the delta; do not re-read the repo. Keep the map-picked/typed
   Build tests and the other 43 passing.
 - [ ] T3 (AC-3): Hide/compact the search card while the preferences state is
   open, close the suggestion dropdown, and add safe-area bottom padding so
