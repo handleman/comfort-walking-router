@@ -57,6 +57,12 @@ the harness.
   outer agent writes only `specs/`, `harness/` configuration, docs and this
   file. (The one recorded exception is 047 T0, reason `operator-exception`,
   applied before this rule and kept in `tasks.md`.)
+- **Factory fixes stay in the factory.** Harness changes (roles, guards,
+  verification, prompts, drivers) are made **directly in `handleman-hq`**
+  against a `specs/harness/` spec — never queued, never vendored here, never
+  patched through this repo's `specs/product` queue. The factory's own queue
+  skips `specs/harness` by design (`_runnable_spec`: the harness never
+  implements itself). After a factory fix, tag it and update the app pin.
 - **Clarify by grilling first — always with the `question` tool.** Every question
   to the user (a grilling round, one ambiguity, a choice between approaches) goes
   through the `question` tool, never as prose in a reply. Probe goal, scope,
