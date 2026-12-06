@@ -3,6 +3,14 @@
 - [ ] T1 (AC-1, AC-3): Make `SearchInput` open only on focus/typing, not on a
   programmatic prefill; keep blur/Escape/closeToken and selection. Cover in
   `frontend/e2e/search.spec.ts`.
+  **Resume note (2026-12-06):** the first attempt landed only
+  `frontend/e2e/search.spec.ts`; `SearchInput.svelte` is unchanged, so the
+  prefill/focus test fails at focus (`aria-expanded` stays false, no listbox).
+  Implement the product code: add a `focused` state; `runSearch` opens only
+  when `focused` (and results exist); focus sets it and opens if suggestions
+  exist; blur closes; keep Escape/closeToken/selection and the 047 select-all.
+  The prefill must stay closed, and a **subsequent focus must open**. Do not
+  change, delete or weaken the test assertions.
 - [ ] T2 (AC-2, AC-3): Request a fresh high-accuracy fix (`maximumAge: 0`) for
   the initial locate and watch; keep the auto-origin refresh/manual lock.
   Cover in `frontend/e2e/geolocation.spec.ts`.
