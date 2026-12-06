@@ -1,5 +1,9 @@
 # 047 Live Location, Build and Drawer Layout — Plan
 
+0. **No-weather hotfix (done).** Declare `Route.weather` nullable, guard the
+   condition/temperature, the BottomDrawer/ComfortPanel props, save and the
+   route-card metas, and add `weather-missing.spec.ts` so a `weather: null`
+   response cannot throw during a Svelte update.
 1. **Origin control.** Add a `locate` event to `TopSearchCard`; the blue marker
    dispatches it and gets `aria-label="Use my location"`. Add a small
    `Pick start on map` button (map-pin icon) in the origin row that dispatches

@@ -16,7 +16,7 @@
     distance_m: number
     applied_preference: string
     preference_source: 'auto' | 'manual'
-    weather: { temperature: number }
+    weather: { temperature: number } | null
     comfort_profile: ComfortProfileSegment[] | null
     attribution?: string
     explanation: string[]
@@ -84,7 +84,7 @@
         <div class="chip">
           {route.preference_source === 'manual'
             ? `Manual: ${route.applied_preference}`
-            : `Auto: ${route.applied_preference} ${route.weather.temperature}°C`}
+            : `Auto: ${route.applied_preference}${route.weather ? ` ${route.weather.temperature}°C` : ''}`}
         </div>
         {#if route.comfort_profile}
           <ul class="comfort-segments" aria-label="Comfort profile">

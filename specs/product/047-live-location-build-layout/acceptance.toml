@@ -9,6 +9,14 @@ test = "frontend/e2e/geolocation.spec.ts"
 ac = "AC-2"
 test = "frontend/e2e/build-route.spec.ts"
 
+[[covered_by]]
+ac = "AC-2"
+test = "frontend/e2e/preferences.spec.ts"
+
+[[covered_by]]
+ac = "AC-6"
+test = "frontend/e2e/weather-missing.spec.ts"
+
 [[check]]
 ac = "AC-3"
 kind = "exists"

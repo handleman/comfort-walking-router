@@ -32,7 +32,9 @@
     duration_s: number
     applied_preference: string
     preference_source: 'auto' | 'manual'
-    weather: Weather
+    // The API declares `weather: dict | None`: a live route may have no
+    // Open-Meteo data for its midpoint. Never assume it is present.
+    weather: Weather | null
     attribution?: string
     fastest_duration_s?: number | null
     fastest_distance_m?: number | null
@@ -946,10 +948,12 @@
         explanation: route.explanation,
         applied_preference: route.applied_preference,
         preference_source: route.preference_source,
-        weather: {
-          temperature: route.weather.temperature,
-          cloudCover: route.weather.cloudCover ?? route.weather.cloud_cover ?? 0,
-        },
+        weather: route.weather
+          ? {
+              temperature: route.weather.temperature,
+              cloudCover: route.weather.cloudCover ?? route.weather.cloud_cover ?? 0,
+            }
+          : null,
         timestamp: route.timestamp,
         comfort_profile: route.comfort_profile,
         fastest_duration_s: route.fastest_duration_s,
@@ -1058,8 +1062,11 @@
   $: shadeLabel = shade === 'hot' ? 'More shade' : shade === 'cloudy' ? 'More sun' : 'Balanced'
   $: preferenceSummary = avoidTraffic ? `${shadeLabel} · Quieter streets` : shadeLabel
   $: preferenceBadge = avoidTraffic ? `${shadeLabel} · Quieter` : shadeLabel
-  $: condition =
-    (route?.weather.cloudCover ?? route?.weather.cloud_cover ?? 0) >= 70 ? 'Overcast' : 'Sunny'
+  $: condition = route?.weather
+    ? (route.weather.cloudCover ?? route.weather.cloud_cover ?? 0) >= 70
+      ? 'Overcast'
+      : 'Sunny'
+    : null
   $: temperature = route?.weather ? Math.round(route.weather.temperature) : null
   $: areaLabel = (() => {
     const parts = start
@@ -1542,7 +1549,7 @@
       mode={showPrefsSheet ? 'preferences' : 'preview'}
       preference={shade}
       {maxExtraMinutes}
-      weather={route
+      weather={route?.weather
         ? {
             temperature: route.weather.temperature,
             cloudCover: route.weather.cloudCover ?? route.weather.cloud_cover ?? 0,

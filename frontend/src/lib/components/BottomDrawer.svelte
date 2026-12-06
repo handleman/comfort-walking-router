@@ -27,7 +27,7 @@
     distance_m: number
     applied_preference: string
     preference_source: 'auto' | 'manual'
-    weather: { temperature: number }
+    weather: { temperature: number } | null
     comfort_profile: ComfortProfileSegment[] | null
     attribution?: string
     explanation: string[]

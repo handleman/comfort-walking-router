@@ -95,7 +95,7 @@ export interface RouteSnapshot {
   explanation: string[]
   applied_preference: string
   preference_source: 'auto' | 'manual'
-  weather: { temperature: number; cloudCover: number }
+  weather: { temperature: number; cloudCover: number } | null
   comfort_profile: ComfortProfileSegment[] | null
   timestamp: string
   /** 046: the fastest candidate, kept with the saved snapshot. */

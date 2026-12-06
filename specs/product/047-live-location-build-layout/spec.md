@@ -4,9 +4,17 @@ Status: approved from the 2026-12-06 live session (iPhone 13, Firefox).
 
 ## What / Why
 
-The first real mobile session exposed three defects that the fixture suite did
+The first real mobile session exposed four defects that the fixture suite did
 not:
 
+0. **A live route with `weather: null` freezes the whole UI (P0).** The API
+   declares `weather: dict | None`, and the Minsk route really returns `null`.
+   The frontend declared `weather: Weather` and read
+   `route?.weather.cloudCover`, which throws a `TypeError`. The exception
+   aborts Svelte's flush on every later update, so the route card appears but
+   Edit, Apply, Build, the drawer handle and every other tap silently do
+   nothing. This is why “Apply preference doesn’t work” looked like a
+   preferences bug.
 1. **“My location” is a map-pick trigger.** The blue dot in the origin row has
    `aria-label="Pick start on map"`; tapping it arms a crosshair and does not
    recenter or update the origin. The user expects it to use the current GPS
@@ -37,6 +45,12 @@ reverse-geocode result; later, better fixes never update it once
 - Build: if the destination text has no selected/map-picked coordinates, Build
   resolves the typed text (top geocode result) or shows a clear inline error;
   never a silent return. The button’s disabled state must be visually obvious.
+- Apply: Apply commits the staged draft and re-plans the current endpoint pair.
+  With typed-but-unselected text it resolves the same way as Build; it never
+  closes the sheet and leaves the old route without explaining why.
+- Weather: a route whose `weather` is `null` renders without a temperature chip
+  or weather card and keeps the sheet interactive; no `TypeError` may escape a
+  Svelte update.
 - Build must start the full-screen 042 overlay immediately and issue exactly
   one `/route` request; selecting a suggestion must not duplicate the request.
 - Layout: in the preferences state, the top search card must not cover the
@@ -44,7 +58,8 @@ reverse-geocode result; later, better fixes never update it once
   suggestion dropdown, and respect the mobile safe-area/bottom browser bar so
   Apply/Build remain tappable.
 - Tests: extend the mobile e2e with a typed-destination Build path, a
-  current-location click, and a 390×844 prefs-overlap screenshot/visual check.
+  current-location click, an Apply build, a null-weather regression, and a
+  390×844 prefs-overlap screenshot/visual check.
 
 ## Non-goals
 
@@ -60,11 +75,13 @@ reverse-geocode result; later, better fixes never update it once
   coordinates). A separate “Pick start on map” control still arms a start map
   pick. Auto-prefill refreshes on better fixes until the walker manually
   chooses an origin; manual origins are never overwritten.
-- [ ] AC-2: **Build route is never a silent no-op.** With destination text but
-  no selected suggestion, Build resolves the text (or shows
+- [ ] AC-2: **Build and Apply are never silent no-ops.** With destination text
+  but no selected suggestion, Build resolves the text (or shows
   “Choose a destination from the list”); with a map-picked destination it
-  builds. The button’s enabled/disabled state is visually clear, the overlay
-  appears on tap, and exactly one `/route` request fires.
+  builds. Apply re-plans the current pair (resolving typed text the same way)
+  and returns to the preview; it never silently keeps the old route. The
+  button’s enabled/disabled state is visually clear, the overlay appears on
+  tap, and exactly one `/route` request fires.
 - [ ] AC-3: **Preferences layout.** At 390×844 the preferences state shows its
   “Walk your way” header without the search card covering it; suggestions are
   closed; Apply is above the browser bottom bar and tappable. The preview and
@@ -74,3 +91,6 @@ reverse-geocode result; later, better fixes never update it once
   tap; a 90% visual region includes the prefs header. Desktop gates stay green.
 - [ ] AC-5: **Verification.** pytest/ruff/mypy, frontend check/lint/unit,
   `make e2e`, strict acceptance and a live mobile re-test pass.
+- [ ] AC-6: **No-weather route stays interactive.** A `/route` response with
+  `weather: null` renders the route, shows no fabricated temperature, raises no
+  page error, and leaves the drawer handle, Edit and Apply working.
