@@ -1,7 +1,8 @@
 # 049 Origin Prefill and Suggestion Popup — Tasks
 
 - [ ] T1 (AC-1, AC-3): Make `SearchInput` open only on focus/typing, not on a
-  programmatic prefill; keep blur/Escape/closeToken and selection. Cover in
+  programmatic prefill; keep blur/Escape/closeToken and selection. Files:
+  `frontend/src/lib/components/SearchInput.svelte`,
   `frontend/e2e/search.spec.ts`.
   **Resume note (2026-12-06):** the first attempt landed only
   `frontend/e2e/search.spec.ts`; `SearchInput.svelte` is unchanged, so the
@@ -12,8 +13,8 @@
   The prefill must stay closed, and a **subsequent focus must open**. Do not
   change, delete or weaken the test assertions.
 - [ ] T2 (AC-2, AC-3): Request a fresh high-accuracy fix (`maximumAge: 0`) for
-  the initial locate and watch; keep the auto-origin refresh/manual lock.
-  Cover in `frontend/e2e/geolocation.spec.ts`.
+  the initial locate and watch; keep the auto-origin refresh/manual lock. Files:
+  `frontend/src/App.svelte`, `frontend/e2e/geolocation.spec.ts`.
   **Live repro 2026-12-06 22:47:** the route builds, but the origin stays at
   `Вуліца Дзекабрыстаў 20` (the first fix) while the walker is at
   Дзяржынскага 19; a later/better fix never replaces it. Fix both: add
