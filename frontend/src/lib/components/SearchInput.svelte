@@ -36,6 +36,7 @@
   export let bbox: [number, number, number, number] | null = null
   let suggestions: Suggestion[] = []
   let open = false
+  let focused = false
   let activeIndex = -1
   let suppressSearch = false
   let listEl: HTMLUListElement | null = null
@@ -52,6 +53,8 @@
     activeIndex = -1
   }
 
+  $: if (focused && suggestions.length > 0) open = true
+
   $: void runSearch(query)
 
   async function runSearch(q: string): Promise<void> {
@@ -62,7 +65,7 @@
     const results = await fetchSuggestions(q)
     suggestions = results
     activeIndex = -1
-    open = results.length > 0
+    open = focused && results.length > 0
   }
 
   function select(suggestion: Suggestion): void {
@@ -105,6 +108,7 @@
 
   function onFocus(event: FocusEvent): void {
     const input = event.currentTarget
+    focused = true
     if (suggestions.length > 0) open = true
     if (!(input instanceof HTMLInputElement)) return
     // Let the focus-triggering edit finish before selecting. In particular,
@@ -112,6 +116,12 @@
     queueMicrotask(() => {
       if (document.activeElement === input) input.select()
     })
+  }
+
+  function onBlur(): void {
+    focused = false
+    open = false
+    activeIndex = -1
   }
 </script>
 
@@ -128,8 +138,10 @@
     bind:value={query}
     on:keydown={onKeydown}
     on:focus={onFocus}
+    on:blur={onBlur}
   />
   {#if open}
+    <!-- Prevent option presses from blurring the input before their click selects. -->
     <ul class="suggestions" id="search-suggestions" role="listbox" bind:this={listEl}>
       {#each suggestions as suggestion, i (suggestion.value + suggestion.label)}
         <li
@@ -138,6 +150,8 @@
           class:active={i === activeIndex}
           role="option"
           aria-selected={i === activeIndex}
+          on:mousedown|preventDefault={() => {}}
+          on:touchstart|preventDefault={() => {}}
           on:click={() => select(suggestion)}
           on:touchend={() => select(suggestion)}
           on:keydown={() => {}}
