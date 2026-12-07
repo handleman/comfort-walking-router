@@ -26,7 +26,7 @@ directory (artifacts and evidence are not source).
 
 ## Acceptance Criteria
 
-- [ ] AC-1: A `*.test.ts` placed under `harness/runs/**` is not collected by
+- [x] AC-1: A `*.test.ts` placed under `harness/runs/**` is not collected by
   vitest, while every test under `frontend/src/**` still is (20 files, 168
   tests).
-- [ ] AC-2: Lint, unit and e2e gates stay green.
+- [x] AC-2: Lint, unit and e2e gates stay green.
