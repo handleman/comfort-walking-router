@@ -4,4 +4,4 @@ test = "frontend/vite.config.ts"
 
 [[covered_by]]
 ac = "AC-2"
-test = "frontend/src/lib/savedStore.test.ts"
+test = "frontend/vite.config.ts"
