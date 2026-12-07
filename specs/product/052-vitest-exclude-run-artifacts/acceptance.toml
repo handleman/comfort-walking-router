@@ -1,0 +1,7 @@
+[[covered_by]]
+ac = "AC-1"
+test = "frontend/vite.config.ts"
+
+[[covered_by]]
+ac = "AC-2"
+test = "frontend/e2e/walk-mode.spec.ts"
