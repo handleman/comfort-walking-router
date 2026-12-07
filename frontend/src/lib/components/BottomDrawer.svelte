@@ -25,6 +25,10 @@
   // viewport space above the sheet.
   let walking = false
   $: walking = $walkMode.active || $walkMode.arrived
+  // 051 T2 (AC-3): walking has its own expanded state so the handle can give
+  // the compact sheet breathing room without reopening the planning chrome.
+  let walkExpanded = false
+  $: if (!walking) walkExpanded = false
 
   // Structural subset of App.svelte's Route: everything the shared RouteCard
   // renders. App's full Route satisfies it.
@@ -165,6 +169,18 @@
     open = !open
   }
 
+  function toggleWalkExpanded(): void {
+    walkExpanded = !walkExpanded
+  }
+
+  function toggleHandle(): void {
+    if (walking) {
+      toggleWalkExpanded()
+      return
+    }
+    toggle()
+  }
+
   function onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape' && mode === 'preferences') {
       event.preventDefault()
@@ -196,10 +212,12 @@
   class="bottom-drawer"
   class:open
   class:walking
+  class:walk-expanded={walking && walkExpanded}
   class:preferences={mode === 'preferences'}
   data-open={open}
   data-mode={mode}
   data-walking={walking}
+  data-walk-expanded={walking && walkExpanded}
   data-testid="drawer"
   style:height={mode === 'preferences' ? '604px' : walking ? 'auto' : '360px'}
 >
@@ -207,14 +225,18 @@
     type="button"
     class="grab-handle"
     data-testid="drawer-handle"
-    aria-expanded={open}
+    aria-expanded={walking ? walkExpanded : open}
     aria-controls="bottom-drawer-body"
     aria-label={mode === 'preferences'
       ? 'Close preferences'
-      : open
-        ? 'Collapse walk results'
-        : 'Expand walk results'}
-    on:click={toggle}
+      : walking
+        ? walkExpanded
+          ? 'Collapse walk results'
+          : 'Expand walk results'
+        : open
+          ? 'Collapse walk results'
+          : 'Expand walk results'}
+    on:click={toggleHandle}
   >
     <span class="handle-bar" aria-hidden="true"></span>
   </button>
@@ -223,7 +245,11 @@
     class="drawer-body"
     id="bottom-drawer-body"
     role="region"
-    aria-label={mode === 'preferences' ? 'Walk your way' : 'Your kind of walk'}
+    aria-label={walking
+      ? 'Walk in progress'
+      : mode === 'preferences'
+        ? 'Walk your way'
+        : 'Your kind of walk'}
     data-mode={mode}
   >
     {#if mode === 'preferences'}
@@ -587,6 +613,17 @@
     max-height: 30dvh;
   }
 
+  /* 051 T2 (AC-3): expanded still shows only the compact walk content, but
+     the drawer may grow to give the summary/controls breathing room. */
+  .bottom-drawer.walking.walk-expanded {
+    min-height: 60dvh;
+    max-height: 60dvh;
+  }
+
+  .bottom-drawer.walking.walk-expanded .drawer-body {
+    flex: 1 1 auto;
+  }
+
   .bottom-drawer.walking .drawer-body {
     flex: 0 0 auto;
     overflow-y: auto;
@@ -594,6 +631,10 @@
 
   .bottom-drawer.walking .drawer-state {
     flex: 0 0 auto;
+  }
+
+  .bottom-drawer.walking.walk-expanded .drawer-state {
+    flex: 1 1 auto;
   }
 
   .drawer-state {
