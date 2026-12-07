@@ -4,7 +4,7 @@
 
 On 2026-12-07 the unit gate went red with no product change: the harness keeps
 reverted out-of-scope writes under `harness/runs/<run-id>/reverted/`, and one
-of those copies is `frontend/src/lib/savedStore.test.ts`. Vitest's include
+of those copies is a frontend unit test. Vitest's include
 pattern `**/*.test.ts` collected that copy, failed to resolve its sibling
 import, and reported a failed suite while all 19 real tests passed. Ten such
 artifact directories had accumulated; any run that reverts a test file can
