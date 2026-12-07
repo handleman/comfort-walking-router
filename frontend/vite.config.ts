@@ -21,7 +21,7 @@ const proxy = Object.fromEntries(
 export default defineConfig({
   plugins: [tailwindcss(), svelte()],
   test: {
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    exclude: [...configDefaults.exclude, 'e2e/**', 'harness/**'],
   },
   server: {
     port: 5173,
