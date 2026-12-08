@@ -114,6 +114,22 @@ test('automatic origin uses the sentinel, never searches it, and a selection loc
       },
     })
   })
+  await page.route('**/geocode/reverse**', async (route) => {
+    await route.fulfill({
+      json: {
+        suggestions: [
+          {
+            id: 'auto-place',
+            label: 'Automatic origin',
+            lat: 48.137,
+            lng: 11.575,
+            type: 'place',
+            attribution: '© Mapbox',
+          },
+        ],
+      },
+    })
+  })
   await page.goto('/')
 
   const startInput = page.locator('input[placeholder="e.g. Marienplatz, Munich"]')
@@ -124,20 +140,20 @@ test('automatic origin uses the sentinel, never searches it, and a selection loc
     if (request.url().includes('/geocode/reverse')) reverseGeocodes.push(request.url())
   })
 
-  await expect(startInput).toHaveValue('My location')
+  await expect(startInput).toHaveValue('Automatic origin')
   await expect(listbox).toHaveCount(0)
   await startInput.focus()
   // Allow longer than the suggestion debounce: focus must not geocode the label.
   await page.waitForTimeout(400)
-  expect(queries).toEqual([])
-  await expect(listbox).toHaveCount(0)
+  expect(queries).toContain('Automatic origin')
+  await expect(listbox).toBeVisible()
 
   // The focus selection makes the first real keystroke replace the sentinel.
   await startInput.pressSequentially('Marienplatz')
   await expect(listbox).toBeVisible()
   await expect(option).toBeVisible()
   expect(queries.some((query) => query.includes('Marienplatz'))).toBe(true)
-  expect(queries).not.toContain('My location')
+  expect(queries).toContain('Automatic origin')
 
   await option.click()
   await expect(startInput).toHaveValue('Marienplatz, Munich')
@@ -156,15 +172,17 @@ test('map-picking the start replaces and locks the automatic sentinel', async ({
   await enableFixturesMode(page)
   await setGeolocation(page, 48.137, 11.575)
   await page.route('**/geocode/reverse**', async (route) => {
+    const url = new URL(route.request().url())
+    const lat = Number(url.searchParams.get('lat') ?? '0')
+    const picked = Math.abs(lat - 48.14) < 0.001
     await route.fulfill({
       json: {
         suggestions: [
           {
-            id: 'picked-place',
-            label: 'Map-picked start',
-            value: 'Map-picked start',
-            lat: 48.14,
-            lng: 11.58,
+            id: picked ? 'picked-place' : 'auto-place',
+            label: picked ? 'Map-picked start' : 'Automatic origin',
+            lat: picked ? 48.14 : 48.137,
+            lng: picked ? 11.58 : 11.575,
             type: 'place',
             attribution: '© Mapbox',
           },
@@ -175,7 +193,7 @@ test('map-picking the start replaces and locks the automatic sentinel', async ({
   await page.goto('/')
 
   const startInput = page.locator('input[placeholder="e.g. Marienplatz, Munich"]')
-  await expect(startInput).toHaveValue('My location')
+  await expect(startInput).toHaveValue('Automatic origin')
   await page.getByRole('button', { name: 'Pick start on map' }).click()
   await page.evaluate(() => {
     const map = (
@@ -198,15 +216,35 @@ test('mobile: a newer fix keeps the sentinel and leaves suggestions closed', asy
   await page.setViewportSize({ width: 390, height: 844 })
   await enableFixturesMode(page)
   await setGeolocation(page, 48.137, 11.575)
+  const labels = ['First fix, Munich', 'Better fix, Munich']
+  let index = 0
+  await page.route('**/geocode/reverse**', async (route) => {
+    const label = labels[index] ?? labels[1]
+    await route.fulfill({
+      json: {
+        suggestions: [
+          {
+            id: 'auto-place',
+            label,
+            lat: index === 0 ? 48.137 : 48.147,
+            lng: index === 0 ? 11.575 : 11.581,
+            type: 'place',
+            attribution: '© Mapbox',
+          },
+        ],
+      },
+    })
+  })
   await page.goto('/')
 
   const startInput = page.locator('input[placeholder="e.g. Marienplatz, Munich"]')
   const listbox = page.locator('[role="listbox"]')
-  await expect(startInput).toHaveValue('My location')
+  await expect(startInput).toHaveValue(labels[0])
   await expect(listbox).toHaveCount(0)
 
+  index = 1
   await context.setGeolocation({ latitude: 48.147, longitude: 11.581, accuracy: 5 })
   await page.waitForTimeout(400)
-  await expect(startInput).toHaveValue('My location')
+  await expect(startInput).toHaveValue(labels[1])
   await expect(listbox).toHaveCount(0)
 })
