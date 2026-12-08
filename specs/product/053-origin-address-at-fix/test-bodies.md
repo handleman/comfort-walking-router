@@ -108,3 +108,23 @@ test('mobile: a newer fix keeps the sentinel and leaves suggestions closed', asy
   await expect(listbox).toHaveCount(0)
 })
 ```
+
+## geolocation.spec.ts — exact value substitutions (keep every test and title)
+
+- Test "the automatic origin refreshes as the fix improves":
+  `toHaveValue('My location')` (first) → `toHaveValue(labels[0])`;
+  `toHaveValue('My location')` (second) → `toHaveValue(labels[1])`.
+- Test "a manual origin locks out later automatic fixes":
+  `toHaveValue('My location')` → `toHaveValue(labels[0])`.
+- Test "routing uses the latest exact fix, not geocoded coordinates":
+  `toHaveValue('My location')` (first) → `toHaveValue('Fix 48.13700')`;
+  `toHaveValue('My location')` (second) → `toHaveValue('Fix 48.14700')`.
+- Test "the retry banner re-arms an automatic origin after a manual choice":
+  `toHaveValue('My location')` (first) → `toHaveValue('Automatic origin')`;
+  `toHaveValue('My location')` (after retry) → `toHaveValue('Retry origin')`;
+  `.toBe('My location')` → `.toBe('Retry origin')`;
+  `toHaveValue('My location')` (after the newer fix) →
+  `toHaveValue('Refreshed after retry')`.
+
+Do not drop assertions. Every `expect(` that exists before must exist after;
+the only change is the expected value.

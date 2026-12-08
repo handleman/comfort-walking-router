@@ -24,7 +24,8 @@
     it after a newer fix.
   Apply the three test bodies in
   `specs/product/053-origin-address-at-fix/test-bodies.md` **verbatim**; that
-  file is part of this task and the brief alone is not the whole instruction.
+  file (both the search bodies and the geolocation substitutions) is part of
+  this task and the brief alone is not the whole instruction.
   The full e2e suite must be green before finishing.
 
 **Resume note (2026-12-08):** the implementer made e2e green by deleting the
