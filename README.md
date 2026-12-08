@@ -1,5 +1,17 @@
 # Swarm (dark factory) learning project in a spec-driven way
 
+**Live app:** <https://comfort-walking-router.onrender.com/> — the walking
+router, auto-deployed from `main` on Render (free tier; first load after a
+sleep may take a few seconds).
+
+This app is built by the **handleman-hq** dark factory: the specs in
+`specs/product/` are the queue, and the harness implements them task-by-task
+(plan → implement → gates → audit → merge). The harness itself, its roles,
+guards and releases live in
+[**handleman-hq**](https://github.com/handleman/handleman-hq); this repo pins a
+tagged release in `harness/requirements.txt` and never edits product code by
+hand.
+
 Greenfield learning repo. Two goals, one product:
 
 1. **Spec-driven development** — spec → plan → tasks → implement, small verifiable slices.
@@ -72,7 +84,7 @@ Single app test:
 .venv/bin/python -m pytest tests/test_route_api.py::test_route_matches_contract -v
 ```
 
-Last verified 2026-11-16: **214 app tests + 724 harness tests** pass, ruff/mypy clean, Vite build OK, `make e2e` **12 passed** (fixture backend + `vite preview`).
+Last verified 2026-12-08: **168 frontend unit tests** and **51 e2e** pass, lint/typecheck clean; the harness release pinned here (**0.9.16**) passes its own **1122 tests, 8 skipped** with ruff and the factory audit clean.
 
 The app venv (`.venv`) and the harness venv (`harness/.venv`) are separate; do not mix them. The harness is a dependency (`handleman-hq`, installed from the GitHub tag), not a second copy of the source.
 
