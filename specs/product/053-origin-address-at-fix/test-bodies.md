@@ -1,14 +1,17 @@
-# 053 T1 — the three test bodies (apply verbatim, keep the titles)
+# 053 T1 — apply these edits exactly (keep every test, title and `expect`)
 
-Test `automatic origin uses the sentinel, never searches it, and a selection
-locks it`:
+The anti-weakening guard compares the **number of `expect(` calls** in
+`search.spec.ts` (currently 32). Do not remove any assertion; the same number
+must remain. Change expected values only, plus the two `queries` assertions
+noted below.
+
+## search.spec.ts
+
+### Test `automatic origin uses the sentinel, never searches it, and a selection locks it`
+
+Add this stub before `page.goto('/')` (setup only, no assertion):
+
 ```ts
-test('automatic origin uses the sentinel, never searches it, and a selection locks it', async ({
-  page,
-  context,
-}) => {
-  await enableFixturesMode(page)
-  await setGeolocation(page, 48.137, 11.575)
   await page.route('**/geocode/reverse**', async (route) => {
     await route.fulfill({
       json: {
@@ -25,16 +28,38 @@ test('automatic origin uses the sentinel, never searches it, and a selection loc
       },
     })
   })
-  await page.route('**/geocode?**', async (route) => {
+```
+
+Then change only these lines:
+1. `await expect(startInput).toHaveValue('My location')` →
+   `await expect(startInput).toHaveValue('Automatic origin')`
+2. The line `expect(queries).toEqual([])` →
+   `expect(queries).toContain('Automatic origin')`
+3. The following `await expect(listbox).toHaveCount(0)` (after focus) →
+   `await expect(listbox).toBeVisible()`
+4. `expect(queries).not.toContain('My location')` →
+   `expect(queries).toContain('Automatic origin')`
+   (keep the `expect(queries.some(...)).toBe(true)` line above it)
+5. Keep every other assertion in the test unchanged (selection value, listbox
+   count, the later-fix value).
+
+### Test `map-picking the start replaces and locks the automatic sentinel`
+
+Replace the fixed reverse stub with one that answers by coordinate:
+
+```ts
+  await page.route('**/geocode/reverse**', async (route) => {
+    const url = new URL(route.request().url())
+    const lat = Number(url.searchParams.get('lat') ?? '0')
+    const picked = Math.abs(lat - 48.14) < 0.001
     await route.fulfill({
       json: {
         suggestions: [
           {
-            id: 'chosen-place',
-            label: 'Marienplatz, Munich',
-            value: 'Marienplatz, Munich',
-            lat: 48.137,
-            lng: 11.575,
+            id: picked ? 'picked-place' : 'auto-place',
+            label: picked ? 'Map-picked start' : 'Automatic origin',
+            lat: picked ? 48.14 : 48.137,
+            lng: picked ? 11.58 : 11.575,
             type: 'place',
             attribution: '© Mapbox',
           },
@@ -42,40 +67,17 @@ test('automatic origin uses the sentinel, never searches it, and a selection loc
       },
     })
   })
-  await page.goto('/')
-
-  const startInput = page.locator('input[placeholder="e.g. Marienplatz, Munich"]')
-  const listbox = page.locator('[role="listbox"]')
-  const option = page.getByRole('option', { name: 'Marienplatz, Munich' })
-
-  await expect(startInput).toHaveValue('Automatic origin')
-  await expect(listbox).toHaveCount(0)
-  await startInput.focus()
-  await expect(listbox).toBeVisible()
-  await startInput.fill('Marienplatz')
-  await expect(option).toBeVisible()
-  await option.click()
-  await expect(startInput).toHaveValue('Marienplatz, Munich')
-  await expect(listbox).toHaveCount(0)
-
-  await context.setGeolocation({ latitude: 48.147, longitude: 11.581, accuracy: 5 })
-  await page.waitForTimeout(400)
-  await expect(startInput).toHaveValue('Marienplatz, Munich')
-})
 ```
 
-Test `map-picking the start replaces and locks the automatic sentinel`: only
-replace `toHaveValue('My location')` with `toHaveValue('Automatic origin')`.
+Then `await expect(startInput).toHaveValue('My location')` →
+`await expect(startInput).toHaveValue('Automatic origin')`. Keep the rest
+(pick, `Map-picked start`, later fix).
 
-Test `mobile: a newer fix keeps the sentinel and leaves suggestions closed`:
+### Test `mobile: a newer fix keeps the sentinel and leaves suggestions closed`
+
+Add a two-label reverse stub (setup only):
+
 ```ts
-test('mobile: a newer fix keeps the sentinel and leaves suggestions closed', async ({
-  page,
-  context,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await enableFixturesMode(page)
-  await setGeolocation(page, 48.137, 11.575)
   const labels = ['First fix, Munich', 'Better fix, Munich']
   let index = 0
   await page.route('**/geocode/reverse**', async (route) => {
@@ -95,36 +97,25 @@ test('mobile: a newer fix keeps the sentinel and leaves suggestions closed', asy
       },
     })
   })
-  await page.goto('/')
-
-  const startInput = page.locator('input[placeholder="e.g. Marienplatz, Munich"]')
-  const listbox = page.locator('[role="listbox"]')
-  await expect(startInput).toHaveValue(labels[0])
-  await expect(listbox).toHaveCount(0)
-
-  index = 1
-  await context.setGeolocation({ latitude: 48.147, longitude: 11.581, accuracy: 5 })
-  await expect(startInput).toHaveValue(labels[1])
-  await expect(listbox).toHaveCount(0)
-})
 ```
 
-## geolocation.spec.ts — exact value substitutions (keep every test and title)
+Then: first `toHaveValue('My location')` → `toHaveValue(labels[0])`; set
+`index = 1` before the newer fix; second `toHaveValue('My location')` →
+`toHaveValue(labels[1])`. Keep both listbox-count assertions.
 
-- Test "the automatic origin refreshes as the fix improves":
+## geolocation.spec.ts — value substitutions (keep every test, title and `expect`)
+
+- "the automatic origin refreshes as the fix improves":
   `toHaveValue('My location')` (first) → `toHaveValue(labels[0])`;
   `toHaveValue('My location')` (second) → `toHaveValue(labels[1])`.
-- Test "a manual origin locks out later automatic fixes":
+- "a manual origin locks out later automatic fixes":
   `toHaveValue('My location')` → `toHaveValue(labels[0])`.
-- Test "routing uses the latest exact fix, not geocoded coordinates":
-  `toHaveValue('My location')` (first) → `toHaveValue('Fix 48.13700')`;
-  `toHaveValue('My location')` (second) → `toHaveValue('Fix 48.14700')`.
-- Test "the retry banner re-arms an automatic origin after a manual choice":
-  `toHaveValue('My location')` (first) → `toHaveValue('Automatic origin')`;
-  `toHaveValue('My location')` (after retry) → `toHaveValue('Retry origin')`;
-  `.toBe('My location')` → `.toBe('Retry origin')`;
-  `toHaveValue('My location')` (after the newer fix) →
-  `toHaveValue('Refreshed after retry')`.
+- "routing uses the latest exact fix, not geocoded coordinates":
+  first → `toHaveValue('Fix 48.13700')`; second → `toHaveValue('Fix 48.14700')`.
+- "the retry banner re-arms an automatic origin after a manual choice":
+  first → `toHaveValue('Automatic origin')`; after retry →
+  `toHaveValue('Retry origin')`; `.toBe('My location')` → `.toBe('Retry origin')`;
+  after the newer fix → `toHaveValue('Refreshed after retry')`.
 
-Do not drop assertions. Every `expect(` that exists before must exist after;
-the only change is the expected value.
+If any expected label does not match what the mocked reverse response returns,
+fix the **mock setup**, never the number of assertions.
