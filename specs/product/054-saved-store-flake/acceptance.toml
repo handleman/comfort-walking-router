@@ -1,0 +1,7 @@
+[[covered_by]]
+ac = "AC-1"
+test = "frontend/src/lib/savedStore.test.ts"
+
+[[covered_by]]
+ac = "AC-2"
+test = "frontend/src/lib/savedStore.test.ts"
