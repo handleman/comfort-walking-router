@@ -2,7 +2,7 @@
   /**
    * TopSearchCard (spec 040, task T2, AC-2):
    * Presentational two-row card floating over the map. Row 1 is the
-   * origin (blue my-location dot + "My location" label), row 2 is the
+   * origin (blue my-location dot), row 2 is the
    * destination (red pin marker). A drag-handle divider sits between
    * the rows, and the `↑↓` swap action lives on the right. Each row
    * hosts the existing SearchInput combobox; the row markers (blue
@@ -24,7 +24,6 @@
    */
   import { createEventDispatcher } from 'svelte'
   import SearchInput from './SearchInput.svelte'
-  import { AUTOMATIC_ORIGIN_LABEL } from '../search/suggestions'
   import type { Suggestion } from '../search/suggestions'
   import type { PickRole } from '../map/picker'
   import { materialPaths } from '../map/material'
@@ -88,7 +87,6 @@
         ><svg viewBox="0 0 24 24" fill="currentColor"><path d={materialPaths.my_location} /></svg
         ></span
       >
-      <span class="marker-label" aria-hidden="true">My location</span>
     </button>
     <span class="pick-row">
       <SearchInput
@@ -101,7 +99,6 @@
         {closeToken}
         {country}
         {bbox}
-        autoLabel={AUTOMATIC_ORIGIN_LABEL}
         on:edit={() => dispatch('startEdit')}
       />
     </span>
@@ -234,12 +231,6 @@
 
   .marker-icon--origin {
     color: #1a73e8;
-  }
-
-  .marker-label {
-    font-size: 0.75rem;
-    color: #444;
-    white-space: nowrap;
   }
 
   .marker-icon--place {

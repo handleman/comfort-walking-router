@@ -65,7 +65,7 @@
   import WalkControls from './lib/WalkControls.svelte'
   import StartLocationModal from './lib/components/StartLocationModal.svelte'
   import type { Suggestion } from './lib/search/suggestions'
-  import { AUTOMATIC_ORIGIN_LABEL, createSuggestionFetcher } from './lib/search/suggestions'
+  import { createSuggestionFetcher } from './lib/search/suggestions'
   import { pickHint, reverseLabel, togglePickRole } from './lib/map/picker'
   import type { PickRole } from './lib/map/picker'
   import {
@@ -321,7 +321,7 @@
   // drop the pin when the text no longer matches the selection.
   $: if (startSuggestion && start === startSuggestion.label) {
     // Selecting a suggestion is an explicit manual origin, even when its
-    // label happens to match the automatic sentinel.
+    // label matches the current automatic origin.
     originOwner = 'user'
     pendingOriginCoords = null
     setStartCoords([startSuggestion.lat, startSuggestion.lng])
@@ -515,11 +515,18 @@
     // attach observers/handlers. Leaflet caches the container's initial
     // dimensions, so force one re-measure right after the layer is added.
     map = L.map(mapElement).setView([48.137, 11.575], 12)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution:
         '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(map)
+    })
+    // Third-party tiles must not hold the document's load event (and therefore
+    // navigation) open. Start them once the application shell has loaded.
+    const addTiles = () => {
+      if (map) tiles.addTo(map)
+    }
+    if (document.readyState === 'complete') addTiles()
+    else window.addEventListener('load', addTiles, { once: true })
     // Ask the browser for the current position on start (AC-5) via
     // map.locate; this is non-blocking — the page stays usable while
     // permission is pending, and the first fix centres the map and
@@ -601,6 +608,7 @@
       if (retryTimer) clearTimeout(retryTimer)
       if (savedNoticeTimer) clearTimeout(savedNoticeTimer)
       unsubscribeWalkMode()
+      window.removeEventListener('load', addTiles)
       map?.stopLocate()
       resizeObserver.disconnect()
       map?.remove()
@@ -677,7 +685,7 @@
     }
     // Keep the automatic origin fresh while it owns the input (AC-1). Once a
     // fix is meaningfully better (about 25 m) or the last refresh is older
-    // than about 15 s, publish its exact coordinates under the sentinel.
+    // than about 15 s, reverse-geocode and publish its exact coordinates.
     // A manual origin (typed/selected/map-picked or swapped) never enters.
     if (originOwner === 'auto' && !startSuggestion) {
       const now = Date.now()
@@ -731,10 +739,23 @@
         const request = originRefreshRequest
         const coords = pendingOriginCoords
         pendingOriginCoords = null
-        // No reverse geocode: the automatic label is a sentinel and routing
-        // uses the exact accepted fix. App writes never change ownership.
         if (originOwner === 'auto' && !startSuggestion && request === originRefreshRequest) {
-          start = AUTOMATIC_ORIGIN_LABEL
+          let label: string
+          try {
+            label = await reverseLabel(coords[0], coords[1])
+          } catch {
+            // A fix remains usable when reverse geocoding is unavailable.
+            label = coords[0].toFixed(5) + ', ' + coords[1].toFixed(5)
+          }
+          // The user may type, select, or map-pick while reverse geocoding is
+          // in flight. Re-check ownership after the await so that response can
+          // never overwrite the explicit origin or move its marker back.
+          if (originOwner !== 'auto' || startSuggestion || request !== originRefreshRequest) {
+            if (originOwner === 'auto' && pendingOriginCoords) continue
+            pendingOriginCoords = null
+            break
+          }
+          start = label
           setStartCoords(coords)
           // Flush the two-way SearchInput binding before the next drain
           // iteration, so a rapid second fix sees the previous programmatic
@@ -787,9 +808,9 @@
   function retryLocate() {
     locateError = ''
     // The retry explicitly re-arms automatic origin, including after a manual
-    // choice. The sentinel replaces the old label immediately.
+    // choice. The pending fix is drained and reverse-geocoded immediately.
     originOwner = 'auto'
-    start = AUTOMATIC_ORIGIN_LABEL
+    start = ''
     originRefreshRequest += 1
     originRefreshAt = 0
     originRefreshCoords = null
@@ -805,9 +826,6 @@
       originRefreshCoords = coords
       pendingOriginCoords = coords
       originRefreshAt = Date.now()
-      // Reuse the newest fix even if the browser never emits another event.
-      start = AUTOMATIC_ORIGIN_LABEL
-      setStartCoords(coords)
       if (!originRefreshQueued) void refreshAutomaticOrigin()
     } else {
       map?.locate({ setView: true, maxZoom: 16 })
