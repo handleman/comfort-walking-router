@@ -1,6 +1,6 @@
 # 053 Origin Shows the Address at the Marker Fix — Tasks
 
-- [ ] T1 (AC-1, AC-2, AC-3): Restore the reverse-geocoded address for the
+- [x] T1 (AC-1, AC-2, AC-3): Restore the reverse-geocoded address for the
   automatic origin from the exact marker fix, remove the `My location`
   sentinel and the duplicated marker-label text, and update the geolocation
   and search specs. Files: `frontend/src/App.svelte`,
@@ -44,3 +44,10 @@ deletions.** Replace only the bodies, keeping each title:
 3. "mobile: a newer fix keeps the sentinel and leaves suggestions closed":
    stub two reverse labels (`First fix, Munich`, `Better fix, Munich`); expect
    the first, then the second after a newer fix; no listbox either time.
+
+**Green 2026-12-08:** merged (`48876f3`). The automatic origin shows the
+reverse geocode of the exact marker fix (fallback: coordinates) and the start
+marker/`POST /route` `start_coords` still use that fix; the `My location`
+sentinel and the duplicated marker label are gone. Merged `main`: lint clean,
+**168/168** unit, **51/51** e2e. Test values updated in place with the
+assertion count preserved (search 32). AC-4 live check remains user-only.

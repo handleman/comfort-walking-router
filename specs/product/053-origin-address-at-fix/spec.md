@@ -40,14 +40,14 @@ marker then describe the same point.
 
 ## Acceptance Criteria
 
-- [ ] AC-1: The automatic origin shows the reverse-geocoded address of the
+- [x] AC-1: The automatic origin shows the reverse-geocoded address of the
   exact latest fix, updating with the fix; the start marker and `/route`
   `start_coords` still equal that fix. A typed/selected/map-picked origin locks
   and is never overwritten.
-- [ ] AC-2: The origin row does not duplicate `My location`; on load the
+- [x] AC-2: The origin row does not duplicate `My location`; on load the
   prefilled address does not open the suggestion list (049 AC-1), focusing
   opens it, and typing searches.
-- [ ] AC-3: e2e covers the two-fix label + marker + `start_coords`, the lock,
+- [x] AC-3: e2e covers the two-fix label + marker + `start_coords`, the lock,
   and the closed-on-load/focus-open paths; full gates stay green.
 - [ ] AC-4: A live iPhone re-test shows the address at the marker (e.g.
   `проспект Дзержинского 19` when standing there) and the route from it.
