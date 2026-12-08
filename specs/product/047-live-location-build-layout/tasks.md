@@ -66,7 +66,7 @@
 - [x] T4 (AC-7): Select the whole value when either location input receives
   focus. Files: `frontend/src/lib/components/SearchInput.svelte`,
   `frontend/e2e/search.spec.ts`.
-- [ ] T5 (AC-4/AC-5): Run pytest/ruff/mypy, frontend check/lint/unit,
+- [ ] T5 (manual-only) (AC-4/AC-5): Run pytest/ruff/mypy, frontend check/lint/unit,
   `make e2e`, strict acceptance and a live iPhone re-test.
 
 **Green 2026-12-06:** commit `9c5100a`; full e2e (including typed Build with distinct coords and Apply returning to a closed preview), acceptance PASS.
