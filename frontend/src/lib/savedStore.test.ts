@@ -236,8 +236,23 @@ describe('wired round-trip (AC-1)', () => {
       routes: { id: string }[]
     }
     expect(persisted.routes.map((r) => r.id)).toEqual([saved.id])
-    expect(listLocalRoutes()).toEqual([saved])
-    expect(recallLocalRoute(saved.id)).toEqual(saved)
+
+    // The route re-read straight from localStorage still equals the saved
+    // copy: a reload loses no route fields.
+    const copy = listLocalRoutes()[0]
+    expect(copy).toEqual(saved)
+
+    // Recalling refreshes last_accessed_at, so the deep-equal check above
+    // stays separate from the refreshed-timestamp assertion.
+    const recalled = recallLocalRoute(saved.id)
+    expect(recalled).toEqual({
+      ...saved,
+      last_accessed_at: expect.any(String),
+    })
+    expect(Date.parse(recalled?.last_accessed_at ?? '')).toBeGreaterThanOrEqual(
+      Date.parse(saved.last_accessed_at),
+    )
+
     expect(getLocalPrefs().greenery).toBe(60)
   })
 
